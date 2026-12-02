@@ -186,6 +186,39 @@ export async function addPersonPayment(input: {
   revalidatePath('/')
 }
 
+/** Registra de uma vez os pagamentos de semanas que já passaram (ex.: quartas pagas antes de usar o plano). */
+export async function addPastWeekPayments(input: {
+  personName: string
+  statementMonth: string
+  weeks: { date: string; amount: string }[]
+}) {
+  const session = await verifySession()
+  if (!session) throw new Error('Não autorizado')
+
+  const personName = sanitizeDescription(input.personName).slice(0, 100)
+  if (personName.length < 2) throw new Error('Nome inválido')
+  if (!/^\d{4}-\d{2}$/.test(input.statementMonth)) throw new Error('Mês inválido')
+  if (!Array.isArray(input.weeks) || input.weeks.length === 0 || input.weeks.length > 6) throw new Error('Semanas inválidas')
+
+  const data = input.weeks.map(week => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(week.date)) throw new Error('Data inválida')
+    const amount = new DecimalJS(String(week.amount || '0').replace(',', '.'))
+    if (!amount.isFinite() || amount.lessThanOrEqualTo(0) || amount.greaterThan(1_000_000)) throw new Error('Valor inválido')
+    return {
+      userId: session.userId,
+      personName,
+      statementMonth: parseStatementMonth(input.statementMonth),
+      paymentDate: parseLocalDate(week.date),
+      amount: new Decimal(amount.toFixed(2)),
+      note: 'semana anterior',
+    }
+  })
+
+  await prisma.personPayment.createMany({ data })
+  revalidatePath('/people')
+  revalidatePath('/')
+}
+
 export async function deletePersonPayment(id: string) {
   const session = await verifySession()
   if (!session) throw new Error('Não autorizado')

@@ -9,7 +9,7 @@ import Input from '@/components/ui/Input'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import PersonCharges from '@/components/PersonCharges'
 import ExportLoansButton from '@/components/ExportLoansButton'
-import { PersonOverview, addPersonPayment, deletePersonPayment, savePersonPlan } from '@/lib/actions/people'
+import { PersonOverview, addPastWeekPayments, addPersonPayment, deletePersonPayment, savePersonPlan } from '@/lib/actions/people'
 import { WEEKDAY_NAMES } from '@/lib/weekly'
 import { formatCurrency } from '@/lib/utils'
 
@@ -77,6 +77,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [toDelete, setToDelete] = useState<string | null>(null)
   const [showItems, setShowItems] = useState(false)
+  const [paymentDefaults, setPaymentDefaults] = useState<{ date: string; amount?: string }>({ date: todayKey() })
 
   const total = Number(person.monthTotal)
   const paid = Number(person.paidThisMonth)
@@ -120,7 +121,35 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
     }
   }
 
-  const suggested = weekly ? (Number(weekly.perWeek) > 0 ? weekly.perWeek : '') : Number(person.remainingThisMonth) > 0 ? person.remainingThisMonth : ''
+  // Semanas que já passaram e não têm pagamento registrado naquele dia
+  const paidDates = new Set(person.payments.map(payment => payment.paymentDate))
+  const unpaidPast = weekly ? weekly.slots.filter(slot => slot.status === 'past' && !paidDates.has(slot.date)) : []
+
+  const markPastPaid = async () => {
+    if (!weekly || unpaidPast.length === 0) return
+    setSaving(true)
+    setError(null)
+    try {
+      await addPastWeekPayments({
+        personName: person.personName,
+        statementMonth: month,
+        weeks: unpaidPast.map(slot => ({ date: slot.date, amount: weekly.idealPerWeek })),
+      })
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível registrar')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const openPayment = (date?: string, amount?: string) => {
+    setError(null)
+    setPaymentDefaults({ date: date ?? todayKey(), amount })
+    setPaymentOpen(true)
+  }
+
+  const suggested = paymentDefaults.amount ?? (weekly ? (Number(weekly.perWeek) > 0 ? weekly.perWeek : '') : Number(person.remainingThisMonth) > 0 ? person.remainingThisMonth : '')
 
   return (
     <Card padding={false}>
@@ -229,22 +258,47 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
             )}
             {weekly.slots.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {weekly.slots.map(slot => (
-                  <span
-                    key={slot.date}
-                    className={`chip ${
-                      slot.status === 'past'
-                        ? 'bg-stone-200/70 text-stone-500 dark:bg-neutral-800 dark:text-stone-500 line-through decoration-stone-400/60'
-                        : slot.status === 'today'
-                          ? 'bg-primary-600 text-white'
-                          : 'bg-white text-stone-700 dark:bg-neutral-900 dark:text-stone-200 border border-stone-200 dark:border-neutral-700'
-                    }`}
-                    title={slot.status === 'past' ? 'Já passou' : `Sugestão: ${formatCurrency(slot.suggested)}`}
-                  >
-                    {dayLabel(slot.date)}
-                    {slot.status !== 'past' && Number(slot.suggested) > 0 && <span className="tabular-nums opacity-80">· {formatCurrency(slot.suggested)}</span>}
-                  </span>
-                ))}
+                {weekly.slots.map(slot => {
+                  const paidSlot = paidDates.has(slot.date)
+                  if (slot.status === 'past' && !paidSlot) {
+                    return (
+                      <button
+                        key={slot.date}
+                        type="button"
+                        onClick={() => openPayment(slot.date, weekly.idealPerWeek)}
+                        className="chip bg-stone-200/70 text-stone-500 dark:bg-neutral-800 dark:text-stone-400 hover:bg-stone-300/70 dark:hover:bg-neutral-700"
+                        title="Já passou sem pagamento registrado. Clique para registrar."
+                      >
+                        {dayLabel(slot.date)} · sem registro
+                      </button>
+                    )
+                  }
+                  return (
+                    <span
+                      key={slot.date}
+                      className={`chip ${
+                        paidSlot
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                          : slot.status === 'today'
+                            ? 'bg-primary-600 text-white'
+                            : 'bg-white text-stone-700 dark:bg-neutral-900 dark:text-stone-200 border border-stone-200 dark:border-neutral-700'
+                      }`}
+                      title={paidSlot ? 'Pago' : `Sugestão: ${formatCurrency(slot.suggested)}`}
+                    >
+                      {dayLabel(slot.date)}
+                      {paidSlot
+                        ? <span>· pago ✓</span>
+                        : Number(slot.suggested) > 0 && <span className="tabular-nums opacity-80">· {formatCurrency(slot.suggested)}</span>}
+                    </span>
+                  )
+                })}
+              </div>
+            )}
+            {unpaidPast.length > 0 && Number(weekly.idealPerWeek) > 0 && (
+              <div className="mt-3">
+                <Button size="sm" variant="secondary" loading={saving} onClick={markPastPaid}>
+                  Marcar {unpaidPast.length === 1 ? 'a semana anterior' : `as ${unpaidPast.length} semanas anteriores`} como paga{unpaidPast.length === 1 ? '' : 's'} ({formatCurrency(weekly.idealPerWeek)} cada)
+                </Button>
               </div>
             )}
           </div>
@@ -282,7 +336,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
         {error && <p className="mt-3 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => { setError(null); setPaymentOpen(true) }}>Registrar pagamento</Button>
+          <Button size="sm" onClick={() => openPayment()}>Registrar pagamento</Button>
           {person.charges.length > 0 && (
             <Button size="sm" variant="secondary" onClick={() => setShowItems(value => !value)}>
               {showItems ? 'Esconder itens' : `Ver itens (${person.charges.length})`}
@@ -304,13 +358,13 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
           </>
         }
       >
-        <form id={`person-payment-${person.personName}`} onSubmit={submitPayment} className="space-y-4">
+        <form key={`${paymentDefaults.date}-${paymentDefaults.amount ?? ''}`} id={`person-payment-${person.personName}`} onSubmit={submitPayment} className="space-y-4">
           <div className="rounded-xl bg-stone-50 dark:bg-neutral-800/60 p-3 text-sm text-stone-600 dark:text-stone-300">
             Falta {formatCurrency(person.remainingThisMonth)} da fatura deste mês.
             {weekly && Number(weekly.perWeek) > 0 && <> Sugestão da semana: <strong>{formatCurrency(weekly.perWeek)}</strong>.</>}
           </div>
           <Input id="amount" name="amount" type="number" step="0.01" min="0.01" label="Valor recebido" defaultValue={suggested} required />
-          <Input id="paymentDate" name="paymentDate" type="date" label="Data" defaultValue={todayKey()} required />
+          <Input id="paymentDate" name="paymentDate" type="date" label="Data" defaultValue={paymentDefaults.date} required />
           <Input id="note" name="note" label="Observação" placeholder="Opcional (ex.: pix)" />
           {error && <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
         </form>
