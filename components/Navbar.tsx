@@ -31,6 +31,9 @@ const ICONS = {
   admin: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z',
   logout: 'M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1',
   more: 'M4 6h16M4 12h16M4 18h16',
+  table: 'M3 10h18M3 14h18M10 3v18M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z',
+  repeat: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
+  check: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
 }
 
 const groups: { title: string; items: NavItem[] }[] = [
@@ -39,6 +42,7 @@ const groups: { title: string; items: NavItem[] }[] = [
     items: [
       { href: '/', label: 'Início', icon: ICONS.home },
       { href: '/analytics', label: 'Análises', icon: ICONS.chart },
+      { href: '/ledger', label: 'Planilha', icon: ICONS.table },
       { href: '/reports', label: 'Ano', icon: ICONS.year },
     ],
   },
@@ -48,7 +52,9 @@ const groups: { title: string; items: NavItem[] }[] = [
       { href: '/cards', label: 'Cartões', icon: ICONS.card },
       { href: '/debit', label: 'Débito', icon: ICONS.debit },
       { href: '/income', label: 'Receitas', icon: ICONS.income },
+      { href: '/subscriptions', label: 'Assinaturas', icon: ICONS.repeat },
       { href: '/import', label: 'Importar extrato', icon: ICONS.upload },
+      { href: '/reconcile', label: 'Conferir fatura', icon: ICONS.check },
     ],
   },
   {

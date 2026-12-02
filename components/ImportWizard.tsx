@@ -4,18 +4,65 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
-import { decodeBankFile, looksLikeCardBillPayment, parseBankFile, ParsedRow, ParseResult } from '@/lib/bank-import'
+import { decodeBankFile, looksLikeCardBillPayment, normalizeText, parseBankFile, ParsedRow, ParseResult } from '@/lib/bank-import'
 import { guessCategory } from '@/lib/categorize'
 import { INCOME_CATEGORIES, SPENDING_CATEGORIES } from '@/lib/categories'
 import { checkImport, importRows, ImportDestination } from '@/lib/actions/import'
-import { formatCurrency, formatStatementMonth, getCurrentStatementMonthForCard } from '@/lib/utils'
+import {
+  formatCurrency,
+  formatMonthDisplay,
+  formatStatementMonth,
+  getCurrentStatementMonthForCard,
+  getStatementMonthForPurchase,
+  parseLocalDate,
+  parseStatementMonth,
+} from '@/lib/utils'
 
 interface CardOption {
   id: string
   name: string
   closingDay: number
+  dueDay: number
   color: string
 }
+
+const BANK_WORDS = ['nubank', 'inter', 'itau', 'bradesco', 'santander', 'c6', 'picpay', 'mercado pago', 'caixa', 'next', 'neon', 'xp', 'btg', 'original', 'pan', 'will']
+
+/** Tenta achar o cartão pelo nome do banco no arquivo (ex.: Nubank_2026-12-23.csv → cartão "Nubank" ou "Nu"). */
+function guessCard(cards: CardOption[], fileName: string, format: ParseResult['format']): CardOption | undefined {
+  const file = normalizeText(fileName)
+  const bank = format === 'nubank-fatura' || format === 'nubank-conta' ? 'nubank' : BANK_WORDS.find(word => file.includes(word))
+  if (!bank) return undefined
+  return cards.find(card => {
+    const name = normalizeText(card.name)
+    return name.includes(bank) || (bank === 'nubank' && /\bnu\b|roxinho/.test(name))
+  })
+}
+
+/**
+ * Mês da fatura (o mês em que ela fecha).
+ * Nubank põe o vencimento no nome do arquivo; nos outros, usa a compra à vista mais recente.
+ */
+function guessStatementMonth(card: CardOption, fileName: string, rows: ParsedRow[]): string {
+  const due = fileName.match(/(20\d{2})-(\d{2})-(\d{2})/)
+  if (due) {
+    const month = new Date(Number(due[1]), Number(due[2]) - 1, 1)
+    if (card.closingDay > card.dueDay) month.setMonth(month.getMonth() - 1)
+    return formatStatementMonth(month)
+  }
+  const single = rows.filter(row => row.direction === 'out' && !row.installment).map(row => row.date).sort()
+  const latest = single[single.length - 1] || rows.map(row => row.date).sort().pop()
+  if (!latest) return formatStatementMonth(getCurrentStatementMonthForCard(card.closingDay))
+  return formatStatementMonth(getStatementMonthForPurchase(parseLocalDate(latest), card.closingDay))
+}
+
+function monthLabel(month: string, offset = 0) {
+  const date = parseStatementMonth(month)
+  date.setMonth(date.getMonth() + offset)
+  return `${MONTHS_SHORT[date.getMonth()]}/${String(date.getFullYear()).slice(2)}`
+}
+
+const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 interface PreviewRow extends ParsedRow {
   selected: boolean
@@ -103,7 +150,21 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
         return
       }
       if (result.rows.length > 1000) throw new Error('O arquivo tem mais de 1000 lançamentos. Exporte um período menor.')
-      await buildPreview(result.rows, destination)
+
+      // Decide sozinho para onde vai: fatura de cartão ou extrato da conta, qual cartão e qual mês.
+      const looksLikeBill = result.format === 'nubank-fatura' || /fatura|cartao|credit/i.test(normalizeText(file.name))
+      const looksLikeAccount = result.format === 'nubank-conta' || /extrato|conta/i.test(normalizeText(file.name))
+      const nextTarget = cards.length === 0 ? 'account' : looksLikeAccount && !looksLikeBill ? 'account' : looksLikeBill ? 'card' : target
+      const card = guessCard(cards, file.name, result.format) || selectedCard || cards[0]
+      let dest: ImportDestination = { kind: 'account' }
+      if (nextTarget === 'card' && card) {
+        const month = guessStatementMonth(card, file.name, result.rows)
+        setCardId(card.id)
+        setStatementMonth(month)
+        dest = { kind: 'card', cardId: card.id, statementMonth: month }
+      }
+      setTarget(nextTarget)
+      await buildPreview(result.rows, dest)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não consegui ler o arquivo')
     } finally {
@@ -143,6 +204,8 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
   const chosen = rows.filter(row => row.selected && canSelect(row))
   const chosenOut = chosen.filter(row => row.direction === 'out').reduce((sum, row) => sum + Number(row.amount), 0)
   const chosenIn = chosen.filter(row => row.direction === 'in').reduce((sum, row) => sum + Number(row.amount), 0)
+  const futureInstallments = chosen.reduce((sum, row) => sum + (row.installment ? row.installment.total - row.installment.current : 0), 0)
+  const futureAmount = chosen.reduce((sum, row) => sum + (row.installment ? (row.installment.total - row.installment.current) * Number(row.amount) : 0), 0)
 
   const visible = useMemo(() => rows
     .map((row, index) => ({ row, index }))
@@ -196,89 +259,96 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
 
   return (
     <div className="space-y-5">
-      <div className="grid lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-2" title="1. Para onde vão os lançamentos">
-          <div className="grid sm:grid-cols-2 gap-2 mb-4">
-            {([
-              ['card', 'Fatura do cartão', 'Compras viram lançamentos da fatura, com parcelas'],
-              ['account', 'Extrato da conta', 'Saídas viram débito; entradas viram receita'],
-            ] as const).map(([value, title, text]) => (
-              <button
-                key={value}
-                type="button"
-                disabled={value === 'card' && cards.length === 0}
-                onClick={() => {
-                  setTarget(value)
-                  recheck(value === 'card' ? { kind: 'card', cardId, statementMonth } : { kind: 'account' })
-                }}
-                className={`text-left rounded-xl border p-3.5 disabled:opacity-50 ${
-                  target === value
-                    ? 'border-primary-500 bg-primary-50/70 dark:bg-primary-950/30 ring-1 ring-primary-500'
-                    : 'border-stone-200 dark:border-neutral-700 hover:border-stone-300 dark:hover:border-neutral-600'
-                }`}
-              >
-                <p className="font-medium text-stone-900 dark:text-stone-100">{title}</p>
-                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{text}</p>
-              </button>
-            ))}
-          </div>
+      <Card title="1. Arquivo do banco">
+        <label className={`flex flex-col sm:flex-row items-center justify-center gap-3 rounded-xl border-2 border-dashed p-6 text-center cursor-pointer ${busy ? 'opacity-60' : 'hover:border-primary-400 hover:bg-primary-50/40 dark:hover:bg-primary-950/20'} border-stone-300 dark:border-neutral-700`}>
+          <svg className="h-8 w-8 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+          <span className="text-sm font-medium text-stone-700 dark:text-stone-200">{busy ? 'Lendo…' : fileName || 'Escolher a fatura ou o extrato (.csv ou .ofx)'}</span>
+          {format && <span className="chip bg-stone-100 dark:bg-neutral-800 text-stone-600 dark:text-stone-300">{FORMAT_LABEL[format]}</span>}
+          <input
+            type="file"
+            accept=".ofx,.qfx,.csv,.txt,text/csv"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) handleFile(file)
+              e.target.value = ''
+            }}
+          />
+        </label>
+        <p className="mt-3 text-xs text-stone-500 dark:text-stone-400">O arquivo é lido aqui no seu aparelho. Só vai para o sistema o que você marcar e confirmar.</p>
+      </Card>
 
-          {target === 'card' && (
-            <div className="grid sm:grid-cols-2 gap-3">
-              <label className="block text-sm font-medium text-stone-700 dark:text-stone-300">
-                Cartão
-                <select
-                  className="field mt-1.5"
-                  value={cardId}
-                  onChange={(e) => {
-                    const next = cards.find(card => card.id === e.target.value)
-                    setCardId(e.target.value)
-                    const month = next ? formatStatementMonth(getCurrentStatementMonthForCard(next.closingDay)) : statementMonth
-                    setStatementMonth(month)
-                    recheck({ kind: 'card', cardId: e.target.value, statementMonth: month })
-                  }}
-                >
-                  {cards.map(card => <option key={card.id} value={card.id}>{card.name}</option>)}
-                </select>
-              </label>
-              <label className="block text-sm font-medium text-stone-700 dark:text-stone-300">
-                Fatura de
-                <input
-                  type="month"
-                  className="field mt-1.5"
-                  value={statementMonth}
-                  onChange={(e) => {
-                    if (!e.target.value) return
-                    setStatementMonth(e.target.value)
-                    recheck({ kind: 'card', cardId, statementMonth: e.target.value })
-                  }}
-                />
-                <span className="mt-1 block text-xs font-normal text-stone-500 dark:text-stone-400">Mês em que essa fatura fecha. Parcelas seguintes vão para os meses depois.</span>
-              </label>
-            </div>
-          )}
-        </Card>
-
-        <Card title="2. Arquivo">
-          <label className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center cursor-pointer ${busy ? 'opacity-60' : 'hover:border-primary-400 hover:bg-primary-50/40 dark:hover:bg-primary-950/20'} border-stone-300 dark:border-neutral-700`}>
-            <svg className="h-8 w-8 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
-            <span className="text-sm font-medium text-stone-700 dark:text-stone-200">{fileName || 'Escolher arquivo .ofx ou .csv'}</span>
-            {format && <span className="chip bg-stone-100 dark:bg-neutral-800 text-stone-600 dark:text-stone-300">{FORMAT_LABEL[format]}</span>}
-            <input
-              type="file"
-              accept=".ofx,.qfx,.csv,.txt,text/csv"
-              className="sr-only"
-              disabled={busy || (target === 'card' && !cardId)}
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) handleFile(file)
-                e.target.value = ''
+      <Card title="2. Onde lançar" subtitle={rows.length > 0 ? 'Escolhido pelo arquivo. Confira o cartão e o mês da fatura.' : undefined}>
+        <div className="grid sm:grid-cols-2 gap-2 mb-4">
+          {([
+            ['card', 'Fatura do cartão', 'Compras entram na fatura; parcelas seguintes vão para os próximos meses'],
+            ['account', 'Extrato da conta', 'Saídas viram débito; entradas viram receita'],
+          ] as const).map(([value, title, text]) => (
+            <button
+              key={value}
+              type="button"
+              disabled={busy || (value === 'card' && cards.length === 0)}
+              onClick={() => {
+                setTarget(value)
+                recheck(value === 'card' ? { kind: 'card', cardId, statementMonth } : { kind: 'account' })
               }}
-            />
-          </label>
-          <p className="mt-3 text-xs text-stone-500 dark:text-stone-400">O arquivo é lido aqui no seu aparelho. Só vai para o sistema o que você marcar e confirmar.</p>
-        </Card>
-      </div>
+              className={`text-left rounded-xl border p-3.5 disabled:opacity-50 ${
+                target === value
+                  ? 'border-primary-500 bg-primary-50/70 dark:bg-primary-950/30 ring-1 ring-primary-500'
+                  : 'border-stone-200 dark:border-neutral-700 hover:border-stone-300 dark:hover:border-neutral-600'
+              }`}
+            >
+              <p className="font-medium text-stone-900 dark:text-stone-100">{title}</p>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{text}</p>
+            </button>
+          ))}
+        </div>
+        {cards.length === 0 && (
+          <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">
+            Você ainda não tem cartão cadastrado. <Link href="/cards" className="font-semibold underline">Cadastre o cartão</Link> para importar a fatura.
+          </p>
+        )}
+
+        {target === 'card' && cards.length > 0 && (
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="block text-sm font-medium text-stone-700 dark:text-stone-300">
+              Cartão usado
+              <select
+                className="field mt-1.5"
+                value={cardId}
+                disabled={busy}
+                onChange={(e) => {
+                  const next = cards.find(card => card.id === e.target.value)
+                  setCardId(e.target.value)
+                  const month = next ? (rows.length > 0 ? guessStatementMonth(next, fileName, rows) : formatStatementMonth(getCurrentStatementMonthForCard(next.closingDay))) : statementMonth
+                  setStatementMonth(month)
+                  recheck({ kind: 'card', cardId: e.target.value, statementMonth: month })
+                }}
+              >
+                {cards.map(card => <option key={card.id} value={card.id}>{card.name} (fecha dia {card.closingDay})</option>)}
+              </select>
+            </label>
+            <label className="block text-sm font-medium text-stone-700 dark:text-stone-300">
+              Fatura de
+              <input
+                type="month"
+                className="field mt-1.5"
+                value={statementMonth}
+                disabled={busy}
+                onChange={(e) => {
+                  if (!e.target.value) return
+                  setStatementMonth(e.target.value)
+                  recheck({ kind: 'card', cardId, statementMonth: e.target.value })
+                }}
+              />
+              <span className="mt-1 block text-xs font-normal text-stone-500 dark:text-stone-400">
+                Mês em que essa fatura fecha ({formatMonthDisplay(parseStatementMonth(statementMonth))}). As parcelas que faltam vão para os meses seguintes.
+              </span>
+            </label>
+          </div>
+        )}
+      </Card>
 
       {error && <div className="rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-3 text-sm text-rose-700 dark:text-rose-300">{error}</div>}
 
@@ -335,7 +405,13 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
                       <td className="min-w-[14rem]">
                         <p className="font-medium text-stone-800 dark:text-stone-100">{row.installment ? row.baseDescription : row.description}</p>
                         <div className="mt-0.5 flex flex-wrap gap-1">
-                          {row.installment && <span className="chip bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">Parcela {row.installment.current}/{row.installment.total}</span>}
+                          {row.installment && (
+                            <span className="chip bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
+                              Parcela {row.installment.current}/{row.installment.total}
+                              {target === 'card' && row.installment.total > row.installment.current && ` · mais ${row.installment.total - row.installment.current} até ${monthLabel(statementMonth, row.installment.total - row.installment.current)}`}
+                              {target === 'card' && row.installment.total === row.installment.current && ' · última'}
+                            </span>
+                          )}
                           {row.duplicate && <span className="chip bg-stone-200 text-stone-600 dark:bg-neutral-800 dark:text-stone-400">Já existe</span>}
                           {row.billPayment && <span className="chip bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Pagamento de fatura: registre no cartão</span>}
                           {target === 'card' && row.direction === 'in' && <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Pagamento/estorno (não entra na fatura)</span>}
@@ -371,6 +447,11 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
               <strong>{chosen.length}</strong> marcados ·{' '}
               <span className="tabular-nums">saídas {formatCurrency(chosenOut)}</span>
               {chosenIn > 0 && <span className="tabular-nums"> · entradas {formatCurrency(chosenIn)}</span>}
+              {target === 'card' && futureInstallments > 0 && (
+                <span className="block text-xs text-stone-500 dark:text-stone-400">
+                  + {futureInstallments} parcela(s) futura(s) ({formatCurrency(futureAmount)}) já ficam lançadas nas próximas faturas.
+                </span>
+              )}
             </p>
             <Button onClick={submit} loading={busy} disabled={chosen.length === 0}>
               Importar {chosen.length} lançamento(s)

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { decrypt } from '@/lib/auth'
 
-const protectedRoutes = ['/', '/cards', '/debit', '/income', '/receivables', '/reports', '/settings', '/logout', '/people', '/import', '/analytics']
+const protectedRoutes = ['/', '/cards', '/debit', '/income', '/receivables', '/reports', '/settings', '/logout', '/people', '/import', '/analytics', '/ledger', '/subscriptions', '/reconcile']
 const adminRoutes = ['/admin']
 const publicRoutes = ['/login']
 const changePasswordRoute = '/change-password'

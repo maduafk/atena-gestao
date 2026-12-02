@@ -114,7 +114,7 @@ export function detectInstallment(description: string): { current: number; total
     const current = Number(match[1])
     const total = Number(match[2])
     if (total < 2 || total > 48 || current < 1 || current > total) continue
-    const base = description.slice(0, match.index).trim() || description.trim()
+    const base = description.slice(0, match.index).replace(/[\s\-–]+$/, '').trim() || description.trim()
     return { current, total, base }
   }
   return null

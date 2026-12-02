@@ -15,6 +15,10 @@ Uma aplicação web para gerenciamento de finanças pessoais, incluindo controle
 - ✅ **Importar extrato/fatura**: Lê OFX e CSV dos bancos (Nubank, Inter, Itaú, Bradesco etc.),
   sugere categoria, detecta parcelas e não importa o que já existe
 - ✅ **Análises**: Gastos por categoria, por estabelecimento e mês a mês, com planilha Excel
+- ✅ **Planilha**: Todos os lançamentos (cartão, débito, receitas) com filtros, agrupamento, saldo,
+  tabela categoria × mês e Excel com abas Resumo, Lançamentos, Por categoria x mês e Por conta
+- ✅ **Assinaturas**: Valor, dia e cartão de cada assinatura; a cobrança entra sozinha todo mês até o cancelamento
+- ✅ **Conferir fatura**: Lê o CSV da fatura, desconta os empréstimos (ligando cada um à linha certa) e mostra quanto é seu
 
 ## Stack Tecnológica
 

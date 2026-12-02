@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { Decimal } from '@prisma/client/runtime/library'
 import { parseStatementMonth, parseLocalDate } from '@/lib/utils'
 import { generateRecurringForMonth } from '@/lib/actions/recurring'
+import { syncSubscriptions } from '@/lib/actions/subscriptions'
 
 export interface DebitTransactionData {
   id: string
@@ -21,6 +22,7 @@ export async function getDebitTransactions(statementMonth: string): Promise<Debi
   if (!session) throw new Error('Não autorizado')
 
   await generateRecurringForMonth(statementMonth)
+  await syncSubscriptions()
 
   const monthDate = parseStatementMonth(statementMonth)
   const nextMonth = new Date(monthDate)

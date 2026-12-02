@@ -384,6 +384,9 @@ export default function CardDetailPage() {
           <Link href="/import" className="inline-flex">
             <Button variant="ghost">Importar fatura</Button>
           </Link>
+          <Link href="/reconcile" className="inline-flex">
+            <Button variant="ghost">Conferir com empréstimos</Button>
+          </Link>
         </div>
 
         {/* Tabs - only show if loans are enabled */}

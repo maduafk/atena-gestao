@@ -11,6 +11,9 @@ import { getDashboardData, getRecommendedStatementMonth } from '@/lib/actions/da
 import { getPeopleOverview } from '@/lib/actions/people'
 import { getCategoryTotals } from '@/lib/actions/reports'
 import { getMonthlyBudget } from '@/lib/actions/budget'
+import { syncSubscriptions } from '@/lib/actions/subscriptions'
+import { getOnboardingStatus } from '@/lib/actions/onboarding'
+import OnboardingChecklist from '@/components/OnboardingChecklist'
 import { WEEKDAY_NAMES } from '@/lib/weekly'
 import { formatCurrency, formatDateDisplay } from '@/lib/utils'
 import { getSession } from '@/lib/auth'
@@ -37,6 +40,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             <h1 className="page-title">Visão geral</h1>
             <div className="mt-2 flex flex-wrap gap-2">
               <QuickLink href="/import" label="Importar extrato" />
+              <QuickLink href={`/ledger?month=${currentMonth}`} label="Planilha" />
               <QuickLink href={`/analytics?month=${currentMonth}`} label="Análises" />
               <QuickLink href={`/people?month=${currentMonth}`} label="Cobranças" />
               <QuickLink href="/reports" label="Ver o ano" />
@@ -64,11 +68,14 @@ function QuickLink({ href, label }: { href: string; label: string }) {
 }
 
 async function DashboardContent({ month }: { month: string }) {
-  const [data, people, categories, budget] = await Promise.all([
+  // Lança as assinaturas do mês antes de somar.
+  await syncSubscriptions()
+  const [data, people, categories, budget, onboarding] = await Promise.all([
     getDashboardData(month),
     getPeopleOverview(month),
     getCategoryTotals(month),
     getMonthlyBudget(month),
+    getOnboardingStatus(),
   ])
 
   const spent = Number(data.totalCreditSpending) + Number(data.totalDebitSpending)
@@ -79,6 +86,8 @@ async function DashboardContent({ month }: { month: string }) {
 
   return (
     <div className="space-y-5">
+      <OnboardingChecklist status={onboarding} />
+
       {/* Saldo e números do mês */}
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="rounded-2xl p-5 sm:p-6 bg-gradient-to-br from-primary-700 to-primary-900 text-white shadow-soft-lg">

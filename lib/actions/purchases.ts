@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/db'
 import { verifySession } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
+import { syncSubscriptions } from '@/lib/actions/subscriptions'
 import { Decimal } from '@prisma/client/runtime/library'
 import { 
   getStatementMonthForPurchase, 
@@ -198,6 +199,9 @@ export async function getInstallmentsForStatement(
 ): Promise<InstallmentData[]> {
   const session = await verifySession()
   if (!session) throw new Error('Não autorizado')
+
+  // Assinaturas do cartão entram sozinhas na fatura.
+  await syncSubscriptions()
 
   const monthDate = parseStatementMonth(statementMonth)
 

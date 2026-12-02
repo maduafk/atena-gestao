@@ -97,6 +97,25 @@ input[type="number"] {
     @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium;
   }
 
+  /* Planilha: linhas mais baixas, grade leve, como numa planilha de verdade */
+  .ledger-table tbody td {
+    @apply py-1.5 px-3 border-r border-stone-100 dark:border-neutral-800/70;
+  }
+  .ledger-table thead th {
+    @apply border-r border-stone-200/70 dark:border-neutral-800;
+  }
+  .ledger-table tfoot td {
+    @apply border-t border-stone-200 dark:border-neutral-700;
+  }
+  .ledger-select {
+    @apply w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm text-stone-700 dark:text-stone-200
+      hover:border-stone-200 dark:hover:border-neutral-700 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20
+      disabled:opacity-50;
+  }
+  .ledger-select option {
+    @apply bg-white dark:bg-neutral-900;
+  }
+
   .page-title {
     @apply text-2xl sm:text-[1.65rem] font-semibold tracking-tight text-stone-900 dark:text-stone-50;
   }

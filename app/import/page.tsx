@@ -18,7 +18,7 @@ export default async function ImportPage() {
           title="Importar extrato ou fatura"
           subtitle="Mande o arquivo que o banco gera (OFX ou CSV). Você confere tudo antes de salvar e o que já existe fica de fora."
         />
-        <ImportWizard cards={cards.map(card => ({ id: card.id, name: card.name, closingDay: card.closingDay, color: card.color }))} />
+        <ImportWizard cards={cards.map(card => ({ id: card.id, name: card.name, closingDay: card.closingDay, dueDay: card.dueDay, color: card.color }))} />
       </main>
     </div>
   )

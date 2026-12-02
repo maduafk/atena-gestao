@@ -175,6 +175,15 @@ export async function importRows(destination: ImportDestination, rows: ImportRow
         const total = row.installment?.total ?? 1
         const current = row.installment?.current ?? 1
         const perInstallment = new DecimalJS(row.amount)
+        // Na fatura a parcela k/n vem com a data do ciclo; a compra de verdade foi k-1 meses antes.
+        const purchaseDate = parseLocalDate(row.date)
+        if (current > 1) {
+          const day = purchaseDate.getDate()
+          purchaseDate.setDate(1)
+          purchaseDate.setMonth(purchaseDate.getMonth() - (current - 1))
+          const lastDay = new Date(purchaseDate.getFullYear(), purchaseDate.getMonth() + 1, 0).getDate()
+          purchaseDate.setDate(Math.min(day, lastDay))
+        }
         const purchase = await tx.cardPurchase.create({
           data: {
             userId,
@@ -182,7 +191,7 @@ export async function importRows(destination: ImportDestination, rows: ImportRow
             description: row.installment ? row.baseDescription : row.description,
             category: row.category,
             amountTotal: new Decimal(perInstallment.times(total).toFixed(2)),
-            purchaseDate: parseLocalDate(row.date),
+            purchaseDate,
             installments: total,
             externalId: row.externalId,
           },
