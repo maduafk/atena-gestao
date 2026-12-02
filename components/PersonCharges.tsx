@@ -38,7 +38,7 @@ export default function PersonCharges({ charges }: PersonChargesProps) {
       {charges.map(charge => (
         <div
           key={`${charge.sourceType}:${charge.sourceId}`}
-          className="flex items-center justify-between gap-3 text-sm bg-white dark:bg-neutral-800/50 p-2 rounded"
+          className="flex items-center justify-between gap-3 text-sm bg-stone-50 dark:bg-neutral-800/50 px-3 py-2 rounded-xl"
         >
           <div className="min-w-0">
             <p className="font-medium text-stone-800 dark:text-stone-100 truncate">{charge.description}</p>

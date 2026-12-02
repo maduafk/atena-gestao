@@ -10,6 +10,11 @@ Uma aplicação web para gerenciamento de finanças pessoais, incluindo controle
 - ✅ **Gastos em Débito**: Controle de transações em débito
 - ✅ **Receitas**: Registro de receitas mensais
 - ✅ **Dashboard**: Visão geral das finanças do mês
+- ✅ **Cobranças**: Quanto cada pessoa deve no mês, pagamentos recebidos e plano semanal
+  (ex.: paga toda quarta) que divide o que falta pelas semanas até o fechamento do cartão
+- ✅ **Importar extrato/fatura**: Lê OFX e CSV dos bancos (Nubank, Inter, Itaú, Bradesco etc.),
+  sugere categoria, detecta parcelas e não importa o que já existe
+- ✅ **Análises**: Gastos por categoria, por estabelecimento e mês a mês, com planilha Excel
 
 ## Stack Tecnológica
 

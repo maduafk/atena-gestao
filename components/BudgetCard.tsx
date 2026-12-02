@@ -35,7 +35,7 @@ export default function BudgetCard({ month, budget, spent }: BudgetCardProps) {
   }
 
   return (
-    <Card title="Teto do mês" subtitle="Cartão mais débito">
+    <Card title="Teto de gastos do mês" subtitle="Cartão mais débito">
       <div className="flex flex-col sm:flex-row sm:items-end gap-3">
         <label className="flex-1 text-sm text-stone-600 dark:text-stone-300">
           Valor
@@ -45,7 +45,7 @@ export default function BudgetCard({ month, budget, spent }: BudgetCardProps) {
             step="0.01"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="mt-1 block w-full rounded-xl border border-stone-200 dark:border-neutral-700 px-4 py-2.5 bg-white dark:bg-neutral-800 text-stone-800 dark:text-stone-100"
+            className="field mt-1.5"
           />
         </label>
         <Button onClick={save} loading={saving}>Salvar teto</Button>

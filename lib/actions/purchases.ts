@@ -187,6 +187,7 @@ export interface InstallmentData {
   statementMonth: Date
   status: 'open' | 'paid'
   description: string
+  category: string
   purchaseDate: Date
   totalInstallments: number
 }
@@ -223,6 +224,7 @@ export async function getInstallmentsForStatement(
     statementMonth: inst.statementMonth,
     status: inst.status,
     description: inst.purchase.description,
+    category: inst.purchase.category,
     purchaseDate: inst.purchase.purchaseDate,
     totalInstallments: inst.purchase.installments,
   }))
@@ -247,6 +249,33 @@ export async function updatePurchaseDescription(purchaseId: string, description:
 
   revalidatePath(`/cards/${purchase.cardId}`)
   revalidatePath('/')
+}
+
+export async function updatePurchaseDetails(purchaseId: string, data: { description: string; category: string }) {
+  const session = await verifySession()
+  if (!session) throw new Error('Não autorizado')
+
+  const description = sanitizeDescription(data.description)
+  if (!description) throw new Error('Descrição é obrigatória')
+  const category = sanitizeDescription(data.category).slice(0, 60) || 'Outros'
+
+  const purchase = await prisma.cardPurchase.findFirst({
+    where: { id: purchaseId, userId: session.userId },
+  })
+  if (!purchase) throw new Error('Compra não encontrada')
+
+  // Compras de empréstimo guardam o nome da pessoa no começo da descrição; não deixa apagar isso.
+  const keepsLoanPrefix = purchase.description.startsWith('[Empréstimo]')
+  const nextDescription = keepsLoanPrefix && !description.startsWith('[Empréstimo]') ? purchase.description : description
+
+  await prisma.cardPurchase.update({
+    where: { id: purchaseId },
+    data: { description: nextDescription, category },
+  })
+
+  revalidatePath(`/cards/${purchase.cardId}`)
+  revalidatePath('/')
+  revalidatePath('/analytics')
 }
 
 export async function getCardAvailability(cardId: string) {

@@ -9,11 +9,11 @@ import Card, { CardStat } from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import Select from '@/components/ui/Select'
-import { SPENDING_CATEGORIES } from '@/lib/categories'
+import { SPENDING_CATEGORIES, categoryOptions } from '@/lib/categories'
 import Modal from '@/components/ui/Modal'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { getCard, deleteCard, CardData } from '@/lib/actions/cards'
-import { createPurchase, getInstallmentsForStatement, deletePurchase, updatePurchaseDescription, getCardAvailability, InstallmentData } from '@/lib/actions/purchases'
+import { createPurchase, getInstallmentsForStatement, deletePurchase, updatePurchaseDetails, getCardAvailability, InstallmentData } from '@/lib/actions/purchases'
 import { getStatementSummary, createPayment, getPaymentsForStatement, deletePayment, PaymentData, StatementSummary } from '@/lib/actions/payments'
 import { createLoan, getLoansForCard, registerLoanPayment, deleteLoan, LoanData, getLoansSummaryByBorrower, getBorrowerNames } from '@/lib/actions/loans'
 import { getUserSettings } from '@/lib/actions/settings'
@@ -252,9 +252,9 @@ export default function CardDetailPage() {
         <Navbar isAdmin={isAdmin} />
         <main className="max-w-7xl mx-auto px-4 py-6">
           <div className="animate-pulse space-y-4">
-            <div className="h-8 bg-gray-200 rounded w-48" />
-            <div className="h-32 bg-gray-200 rounded" />
-            <div className="h-64 bg-gray-200 rounded" />
+            <div className="h-8 bg-stone-200 dark:bg-neutral-800 rounded w-48" />
+            <div className="h-32 bg-stone-200 dark:bg-neutral-800 rounded-2xl" />
+            <div className="h-64 bg-stone-200 dark:bg-neutral-800 rounded-2xl" />
           </div>
         </main>
       </div>
@@ -364,7 +364,7 @@ export default function CardDetailPage() {
         </Card>
 
         {/* Actions */}
-        <div className="flex gap-3 mb-6">
+        <div className="flex flex-wrap gap-2 sm:gap-3 mb-6">
           <Button onClick={() => { setFormError(null); setPurchaseModalOpen(true) }}>
             <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -381,6 +381,9 @@ export default function CardDetailPage() {
             </svg>
             Registrar Pagamento
           </Button>
+          <Link href="/import" className="inline-flex">
+            <Button variant="ghost">Importar fatura</Button>
+          </Link>
         </div>
 
         {/* Tabs - only show if loans are enabled */}
@@ -439,7 +442,7 @@ export default function CardDetailPage() {
                       <tr key={inst.id} className="border-b border-stone-100 dark:border-neutral-800 dark:border-neutral-800 group">
                         <td className="py-2">
                           <p className="font-medium text-stone-800 dark:text-white">{inst.description}</p>
-                          <p className="text-xs text-stone-500 dark:text-stone-400">{formatDateDisplay(inst.purchaseDate)}</p>
+                          <p className="text-xs text-stone-500 dark:text-stone-400">{formatDateDisplay(inst.purchaseDate)} · {inst.category}</p>
                         </td>
                         <td className="py-2 text-center text-gray-600 dark:text-stone-300">
                           {inst.installmentNumber}/{inst.totalInstallments}
@@ -464,7 +467,7 @@ export default function CardDetailPage() {
                               setFormError(null)
                             }}
                             className="p-1.5 hover:bg-stone-200 dark:hover:bg-neutral-700 rounded-md"
-                            title="Editar descrição"
+                            title="Editar descrição e categoria"
                           >
                             <svg className="w-4 h-4 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -528,14 +531,14 @@ export default function CardDetailPage() {
         /* Loans Tab */
         <div className="space-y-6">
           {/* Warning Banner */}
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl p-4">
             <div className="flex gap-3">
               <svg className="w-6 h-6 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
               <div>
-                <h4 className="font-semibold text-amber-800">Atenção: Área de Empréstimos</h4>
-                <p className="text-sm text-amber-700 mt-1">
+                <h4 className="font-semibold text-amber-800 dark:text-amber-300">Atenção: Área de Empréstimos</h4>
+                <p className="text-sm text-amber-700 dark:text-amber-400/90 mt-1">
                   Emprestar o cartão para outras pessoas é uma prática arriscada. Use esta área apenas para controle, 
                   mas lembre-se que a responsabilidade da fatura é sempre sua.
                 </p>
@@ -593,7 +596,7 @@ export default function CardDetailPage() {
           {/* Loans List */}
           <Card title="Empréstimos" subtitle={`${loans.length} registros`}>
             {loans.length === 0 ? (
-              <div className="text-center py-8 text-stone-500">
+              <div className="text-center py-8 text-stone-500 dark:text-stone-400">
                 Nenhum empréstimo registrado
               </div>
             ) : (
@@ -614,20 +617,20 @@ export default function CardDetailPage() {
                     {loans.map((loan) => (
                       <tr key={loan.id} className="border-b border-stone-100 dark:border-neutral-800 group">
                         <td className="py-2">
-                          <p className="font-medium text-stone-800">{loan.borrowerName}</p>
+                          <p className="font-medium text-stone-800 dark:text-stone-100">{loan.borrowerName}</p>
                           <p className="text-xs text-stone-500">{formatDateDisplay(loan.loanDate)}</p>
                         </td>
-                        <td className="py-2 text-gray-600">{loan.description}</td>
-                        <td className="py-2 text-right font-medium">{formatCurrency(loan.amount)}</td>
-                        <td className="py-2 text-right text-green-600">{formatCurrency(loan.paidAmount)}</td>
-                        <td className="py-2 text-right text-orange-600 font-medium">{formatCurrency(loan.remainingAmount)}</td>
+                        <td className="py-2 text-stone-600 dark:text-stone-300">{loan.description}</td>
+                        <td className="py-2 text-right font-medium tabular-nums text-stone-800 dark:text-stone-100">{formatCurrency(loan.amount)}</td>
+                        <td className="py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(loan.paidAmount)}</td>
+                        <td className="py-2 text-right tabular-nums text-amber-600 dark:text-amber-400 font-medium">{formatCurrency(loan.remainingAmount)}</td>
                         <td className="py-2 text-center">
                           <span className={`text-xs px-2 py-1 rounded-full ${
                             loan.status === 'paid' 
-                              ? 'bg-green-100 text-green-800' 
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' 
                               : loan.status === 'partial'
-                              ? 'bg-blue-100 text-blue-800'
-                              : 'bg-orange-100 text-orange-800'
+                              ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300'
+                              : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
                           }`}>
                             {loan.status === 'paid' ? 'Quitado' : loan.status === 'partial' ? 'Parcial' : 'Pendente'}
                           </span>
@@ -641,7 +644,7 @@ export default function CardDetailPage() {
                                   setFormError(null)
                                   setLoanPaymentModalOpen(true)
                                 }}
-                                className="p-1.5 hover:bg-green-100 rounded-md"
+                                className="p-1.5 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 rounded-md"
                                 title="Registrar pagamento"
                               >
                                 <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -654,7 +657,7 @@ export default function CardDetailPage() {
                                 setLoanToDelete(loan)
                                 setDeleteLoanModalOpen(true)
                               }}
-                              className="p-1.5 hover:bg-red-100 rounded-md"
+                              className="p-1.5 hover:bg-rose-100 dark:hover:bg-rose-900/40 rounded-md"
                               title="Excluir empréstimo"
                             >
                               <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -727,14 +730,14 @@ export default function CardDetailPage() {
             />
 
             <div>
-              <label htmlFor="installments" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="installments" className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
                 Parcelas
               </label>
               <select
                 id="installments"
                 name="installments"
                 defaultValue={1}
-                className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-stone-800 bg-white focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                className="field"
                 required
               >
                 {Array.from({ length: 24 }, (_, i) => (
@@ -746,7 +749,7 @@ export default function CardDetailPage() {
             </div>
 
             {formError && (
-              <div className="bg-red-50 text-red-600 text-sm p-3 rounded-lg">
+              <div className="bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-sm p-3 rounded-xl">
                 {formError}
               </div>
             )}
@@ -772,7 +775,7 @@ export default function CardDetailPage() {
           <form id="payment-form" onSubmit={handlePaymentSubmit} className="space-y-4">
             <div className="bg-stone-50 dark:bg-neutral-900 p-3 rounded-lg mb-4">
               <p className="text-sm text-stone-500">Valor em aberto</p>
-              <p className="text-xl font-bold text-stone-800">{formatCurrency(summary?.openTotal || '0')}</p>
+              <p className="text-xl font-bold text-stone-800 dark:text-stone-100">{formatCurrency(summary?.openTotal || '0')}</p>
             </div>
 
             <Input
@@ -798,14 +801,14 @@ export default function CardDetailPage() {
             />
 
             <div>
-              <label htmlFor="method" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="method" className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
                 Método
               </label>
               <select
                 id="method"
                 name="method"
                 defaultValue="pix"
-                className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-stone-800 bg-white focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                className="field"
               >
                 <option value="pix">PIX</option>
                 <option value="boleto">Boleto</option>
@@ -822,7 +825,7 @@ export default function CardDetailPage() {
             />
 
             {formError && (
-              <div className="bg-red-50 text-red-600 text-sm p-3 rounded-lg">
+              <div className="bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-sm p-3 rounded-xl">
                 {formError}
               </div>
             )}
@@ -885,7 +888,7 @@ export default function CardDetailPage() {
         <Modal
           isOpen={!!editingPurchase}
           onClose={() => setEditingPurchase(null)}
-          title="Editar descrição"
+          title="Editar compra"
           footer={
             <>
               <Button variant="secondary" onClick={() => setEditingPurchase(null)}>Cancelar</Button>
@@ -902,8 +905,11 @@ export default function CardDetailPage() {
               setSubmitting(true)
               setFormError(null)
               try {
-                const description = String(new FormData(e.currentTarget).get('description') || '')
-                await updatePurchaseDescription(editingPurchase.purchaseId, description)
+                const form = new FormData(e.currentTarget)
+                await updatePurchaseDetails(editingPurchase.purchaseId, {
+                  description: String(form.get('description') || ''),
+                  category: String(form.get('category') || 'Outros'),
+                })
                 setEditingPurchase(null)
                 loadData()
               } catch (error) {
@@ -920,6 +926,14 @@ export default function CardDetailPage() {
               defaultValue={editingPurchase?.description || ''}
               required
             />
+            <Select
+              id="edit-category"
+              name="category"
+              label="Categoria"
+              defaultValue={editingPurchase?.category || 'Outros'}
+              options={categoryOptions(editingPurchase?.category)}
+            />
+            <p className="text-xs text-stone-500 dark:text-stone-400">Vale para todas as parcelas desta compra.</p>
             {formError && <p className="text-sm text-rose-600 dark:text-rose-400">{formError}</p>}
           </form>
         </Modal>
@@ -988,13 +1002,13 @@ export default function CardDetailPage() {
             {/* Select existing borrower or add new */}
             {borrowerNames.length > 0 && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-stone-300 mb-1">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
                   Pessoa
                 </label>
                 <select
                   value={selectedBorrower}
                   onChange={(e) => setSelectedBorrower(e.target.value)}
-                  className="block w-full rounded-lg border border-gray-300 dark:border-neutral-700 px-3 py-2 text-stone-800 dark:text-white bg-white dark:bg-neutral-800 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  className="field"
                 >
                   <option value="">+ Nova pessoa</option>
                   {borrowerNames.map(name => (
@@ -1049,14 +1063,14 @@ export default function CardDetailPage() {
             />
 
             <div>
-              <label htmlFor="installments" className="block text-sm font-medium text-gray-700 dark:text-stone-300 mb-1">
+              <label htmlFor="installments" className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
                 Parcelas
               </label>
               <select
                 id="installments"
                 name="installments"
                 defaultValue={1}
-                className="block w-full rounded-lg border border-gray-300 dark:border-neutral-700 px-3 py-2 text-stone-800 dark:text-white bg-white dark:bg-neutral-800 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                className="field"
                 required
               >
                 {Array.from({ length: 24 }, (_, i) => (
@@ -1072,7 +1086,7 @@ export default function CardDetailPage() {
             </div>
 
             {formError && (
-              <div className="bg-red-50 text-red-600 text-sm p-3 rounded-lg">
+              <div className="bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-sm p-3 rounded-xl">
                 {formError}
               </div>
             )}
@@ -1108,7 +1122,7 @@ export default function CardDetailPage() {
                 <p className="text-sm text-stone-500 mt-1">{selectedLoan.description}</p>
                 <div className="flex justify-between mt-2">
                   <span className="text-sm">Valor restante:</span>
-                  <span className="font-bold text-orange-600">{formatCurrency(selectedLoan.remainingAmount)}</span>
+                  <span className="font-bold text-amber-600 dark:text-amber-400">{formatCurrency(selectedLoan.remainingAmount)}</span>
                 </div>
               </div>
             )}
@@ -1126,7 +1140,7 @@ export default function CardDetailPage() {
             />
 
             {formError && (
-              <div className="bg-red-50 text-red-600 text-sm p-3 rounded-lg">
+              <div className="bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-sm p-3 rounded-xl">
                 {formError}
               </div>
             )}

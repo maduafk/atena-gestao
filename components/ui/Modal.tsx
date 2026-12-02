@@ -1,7 +1,6 @@
 'use client'
 
 import { ReactNode, useEffect, useRef } from 'react'
-import Button from './Button'
 
 interface ModalProps {
   isOpen: boolean
@@ -9,49 +8,59 @@ interface ModalProps {
   title: string
   children: ReactNode
   footer?: ReactNode
+  size?: 'md' | 'lg'
 }
 
-export default function Modal({ isOpen, onClose, title, children, footer }: ModalProps) {
+// No celular abre como painel de baixo pra cima; no computador, centralizado.
+export default function Modal({ isOpen, onClose, title, children, footer, size = 'md' }: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
+    if (!isOpen) return
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') onCloseRef.current()
     }
-
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape)
-      document.body.style.overflow = 'hidden'
-    }
-
+    document.addEventListener('keydown', handleEscape)
+    document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', handleEscape)
-      document.body.style.overflow = 'unset'
+      document.body.style.overflow = ''
     }
-  }, [isOpen, onClose])
+  }, [isOpen])
 
   if (!isOpen) return null
 
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
-      onClick={(e) => {
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-stone-950/50 backdrop-blur-[2px] animate-fade-in"
+      onMouseDown={(e) => {
         if (e.target === overlayRef.current) onClose()
       }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title || undefined}
     >
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-hidden flex flex-col animate-scale-in border border-stone-200/50 dark:border-neutral-800">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100 dark:border-neutral-800">
-          <h2 className="text-lg font-semibold text-stone-800 dark:text-stone-100">{title}</h2>
-          <Button variant="ghost" size="sm" onClick={onClose}>
+      <div className={`bg-white dark:bg-neutral-900 w-full ${size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[92vh] sm:max-h-[88vh] rounded-t-3xl sm:rounded-2xl shadow-soft-lg overflow-hidden flex flex-col animate-sheet-up border border-stone-200/70 dark:border-neutral-800`}>
+        <div className="sm:hidden mx-auto mt-2.5 h-1 w-10 rounded-full bg-stone-300 dark:bg-neutral-700" />
+        <div className="flex items-center justify-between px-5 pt-3 sm:pt-4 pb-3">
+          <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 -mr-1.5 rounded-lg text-stone-500 hover:bg-stone-100 dark:hover:bg-neutral-800"
+            aria-label="Fechar"
+          >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </Button>
+          </button>
         </div>
-        <div className="p-5 overflow-y-auto flex-1">{children}</div>
+        <div className="px-5 pb-5 overflow-y-auto flex-1">{children}</div>
         {footer && (
-          <div className="px-5 py-4 border-t border-stone-100 dark:border-neutral-800 bg-stone-50 dark:bg-neutral-950 flex justify-end gap-2">
+          <div className="px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-stone-100 dark:border-neutral-800 bg-stone-50/80 dark:bg-neutral-950/60 flex justify-end gap-2">
             {footer}
           </div>
         )}

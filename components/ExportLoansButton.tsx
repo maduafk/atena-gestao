@@ -119,7 +119,7 @@ export default function ExportLoansButton({ month, borrowerName }: ExportLoansBu
       <button
         onClick={handleExport}
         disabled={loading}
-        className="p-1.5 text-gray-500 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+        className="p-2 rounded-lg text-stone-500 dark:text-stone-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-stone-100 dark:hover:bg-neutral-800"
         title={`Baixar cobrança de ${borrowerName}`}
       >
         {loading ? (

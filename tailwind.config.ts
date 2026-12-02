@@ -10,19 +10,20 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Verde-azulado da marca (mesmo tom do logo)
         primary: {
-          50: '#f0f7f7',
-          100: '#d9ebeb',
-          200: '#b3d7d7',
-          300: '#8dc3c3',
-          400: '#5ba3a3',
+          50: '#effaf8',
+          100: '#d7f1ec',
+          200: '#b0e2da',
+          300: '#7fcbc1',
+          400: '#4fada3',
           500: '#3d8585',
-          600: '#2d6363',
-          700: '#1e4242',
-          800: '#0f2121',
-          900: '#081414',
+          600: '#2f6d6e',
+          700: '#285758',
+          800: '#234748',
+          900: '#1f3c3d',
+          950: '#0d2223',
         },
-        // Modo escuro com preto real
         dark: {
           50: '#f7f7f7',
           100: '#e3e3e3',
@@ -41,8 +42,8 @@ const config: Config = {
         '4xl': '2rem',
       },
       boxShadow: {
-        'soft': '0 2px 15px -3px rgba(0, 0, 0, 0.07), 0 10px 20px -2px rgba(0, 0, 0, 0.04)',
-        'soft-lg': '0 10px 40px -10px rgba(0, 0, 0, 0.1), 0 2px 10px -2px rgba(0, 0, 0, 0.04)',
+        soft: '0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06)',
+        'soft-lg': '0 12px 32px -12px rgba(16, 24, 40, 0.18), 0 2px 6px rgba(16, 24, 40, 0.05)',
       },
     },
   },

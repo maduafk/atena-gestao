@@ -30,6 +30,8 @@ model User {
   unpaidCharges          UnpaidCharge[]
   recurringTransactions  RecurringTransaction[]
   monthlyBudgets         MonthlyBudget[]
+  personPaymentPlans     PersonPaymentPlan[]
+  personPayments         PersonPayment[]
 
   @@map("users")
 }
@@ -87,6 +89,7 @@ model CardPurchase {
   amountTotal      Decimal           @map("amount_total") @db.Decimal(12, 2)
   purchaseDate     DateTime          @map("purchase_date") @db.Date
   installments     Int
+  externalId       String?           @map("external_id")
   createdAt        DateTime          @default(now()) @map("created_at")
   cardInstallments CardInstallment[]
   card             Card              @relation(fields: [cardId], references: [id], onDelete: Cascade)
@@ -95,6 +98,7 @@ model CardPurchase {
   @@index([userId])
   @@index([cardId])
   @@index([purchaseDate])
+  @@index([userId, externalId])
   @@map("card_purchases")
 }
 
@@ -187,11 +191,13 @@ model DebitTransaction {
   amount      Decimal  @db.Decimal(12, 2)
   date        DateTime @default(now()) @db.Date
   recurringId String?  @map("recurring_id") @db.Uuid
+  externalId  String?  @map("external_id")
   createdAt   DateTime @default(now()) @map("created_at")
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([date])
+  @@index([userId, externalId])
   @@map("debit_transactions")
 }
 
@@ -203,11 +209,13 @@ model IncomeTransaction {
   amount      Decimal  @db.Decimal(12, 2)
   date        DateTime @default(now()) @db.Date
   recurringId String?  @map("recurring_id") @db.Uuid
+  externalId  String?  @map("external_id")
   createdAt   DateTime @default(now()) @map("created_at")
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([date])
+  @@index([userId, externalId])
   @@map("income_transactions")
 }
 
@@ -259,6 +267,39 @@ model MonthlyBudget {
 
   @@unique([userId, statementMonth])
   @@map("monthly_budgets")
+}
+
+// Como cada pessoa paga o que deve: uma vez por mês ou toda semana num dia fixo.
+model PersonPaymentPlan {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  personName String   @map("person_name")
+  frequency  String   @default("monthly") // monthly, weekly
+  weekday    Int      @default(3) // 0 = domingo ... 3 = quarta ... 6 = sábado
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, personName])
+  @@index([userId])
+  @@map("person_payment_plans")
+}
+
+// Valor que a pessoa te entregou, abatido da cobrança da fatura daquele mês.
+model PersonPayment {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  personName     String   @map("person_name")
+  statementMonth DateTime @map("statement_month") @db.Date
+  paymentDate    DateTime @map("payment_date") @db.Date
+  amount         Decimal  @db.Decimal(12, 2)
+  note           String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, personName, statementMonth])
+  @@map("person_payments")
 }
 
 // A Receber - valores que pessoas vão te pagar (trabalhos, vendas, etc)

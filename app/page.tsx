@@ -1,20 +1,19 @@
 import { Suspense } from 'react'
+import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import MonthSelector from '@/components/MonthSelector'
 import MonthSpreadsheet from '@/components/MonthSpreadsheet'
-import Card, { CardStat } from '@/components/ui/Card'
+import Card, { CardStat, EmptyState } from '@/components/ui/Card'
 import ActivityList from '@/components/ActivityList'
 import ExportLoansButton from '@/components/ExportLoansButton'
+import BudgetCard from '@/components/BudgetCard'
 import { getDashboardData, getRecommendedStatementMonth } from '@/lib/actions/dashboard'
-import { getReceivablesSummaryByPerson } from '@/lib/actions/receivables'
-import { getMonthCharges } from '@/lib/actions/charges'
+import { getPeopleOverview } from '@/lib/actions/people'
 import { getCategoryTotals } from '@/lib/actions/reports'
 import { getMonthlyBudget } from '@/lib/actions/budget'
-import PersonCharges from '@/components/PersonCharges'
-import BudgetCard from '@/components/BudgetCard'
+import { WEEKDAY_NAMES } from '@/lib/weekly'
 import { formatCurrency, formatDateDisplay } from '@/lib/utils'
 import { getSession } from '@/lib/auth'
-import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,20 +24,25 @@ interface DashboardPageProps {
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const params = await searchParams
   const session = await getSession()
-  // Use recommended month based on card closing days, not just calendar month
+  // Mês recomendado pelo fechamento dos cartões, não só o mês do calendário
   const recommendedMonth = await getRecommendedStatementMonth()
   const currentMonth = params.month || recommendedMonth
 
   return (
     <div className="min-h-screen">
       <Navbar isAdmin={session?.isAdmin} />
-      <main className="max-w-7xl mx-auto px-4 py-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Dashboard</h1>
-            <Link href="/reports" className="text-sm text-primary-600 dark:text-primary-400 font-medium">Ver o ano</Link>
+            <h1 className="page-title">Visão geral</h1>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <QuickLink href="/import" label="Importar extrato" />
+              <QuickLink href={`/analytics?month=${currentMonth}`} label="Análises" />
+              <QuickLink href={`/people?month=${currentMonth}`} label="Cobranças" />
+              <QuickLink href="/reports" label="Ver o ano" />
+            </div>
           </div>
-          <Suspense fallback={<div className="h-10 w-48 bg-gray-200 dark:bg-neutral-800 rounded-lg animate-pulse" />}>
+          <Suspense fallback={<div className="h-11 w-56 bg-stone-200 dark:bg-neutral-800 rounded-2xl animate-pulse" />}>
             <MonthSelector currentMonth={currentMonth} />
           </Suspense>
         </div>
@@ -51,255 +55,169 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   )
 }
 
+function QuickLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className="chip !px-3 !py-1.5 bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 text-stone-600 dark:text-stone-300 hover:border-primary-300 hover:text-primary-700 dark:hover:text-primary-300">
+      {label}
+    </Link>
+  )
+}
+
 async function DashboardContent({ month }: { month: string }) {
-  const [data, receivablesSummary, monthCharges, categories, budget] = await Promise.all([
+  const [data, people, categories, budget] = await Promise.all([
     getDashboardData(month),
-    getReceivablesSummaryByPerson(),
-    getMonthCharges(month),
+    getPeopleOverview(month),
     getCategoryTotals(month),
     getMonthlyBudget(month),
   ])
-  
+
+  const spent = Number(data.totalCreditSpending) + Number(data.totalDebitSpending)
+  const maxCategory = Number(categories[0]?.amount || 0)
+  const monthCharges = people.reduce((sum, person) => sum + Number(person.monthTotal), 0)
+  const monthReceived = people.reduce((sum, person) => sum + Math.min(Number(person.paidThisMonth), Number(person.monthTotal)), 0)
+  const totalOwed = people.reduce((sum, person) => sum + Number(person.totalOwed), 0)
+
   return (
-    <div className="space-y-6">
-      {/* Summary Cards - Only show full summary for current/future months */}
-      <Card>
-        <p className="text-sm font-medium text-stone-500 dark:text-stone-400">Saldo do mês</p>
-        <p className={`mt-1 text-4xl font-semibold tracking-tight tabular-nums ${Number(data.balance) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-          {formatCurrency(data.balance)}
-        </p>
-        <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
-          Saldo total{' '}
-          <span className={`font-semibold tabular-nums ${Number(data.accumulatedBalance) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-            {formatCurrency(data.accumulatedBalance)}
-          </span>
-        </p>
-      </Card>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        <Card><CardStat label="Receitas" value={formatCurrency(data.totalIncome)} variant="success" /></Card>
-        <Card><CardStat label="Gastos Cartão" value={formatCurrency(data.totalCreditSpending)} variant="danger" /></Card>
-        <Card><CardStat label="Gastos Débito" value={formatCurrency(data.totalDebitSpending)} variant="danger" /></Card>
-        <Card><CardStat label="Pago Cartões" value={formatCurrency(data.totalPaidTowardsCards)} variant="success" /></Card>
-        <Card className="col-span-2 md:col-span-1"><CardStat label="Em Aberto" value={formatCurrency(data.totalOpenOnCards)} variant="warning" /></Card>
+    <div className="space-y-5">
+      {/* Saldo e números do mês */}
+      <div className="grid lg:grid-cols-3 gap-4">
+        <div className="rounded-2xl p-5 sm:p-6 bg-gradient-to-br from-primary-700 to-primary-900 text-white shadow-soft-lg">
+          <p className="text-sm text-primary-100/90">Saldo do mês</p>
+          <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{formatCurrency(data.balance)}</p>
+          <p className="mt-1 text-xs text-primary-100/80">Receitas − débito − pagamentos de fatura</p>
+          <div className="mt-5 pt-4 border-t border-white/15 flex items-center justify-between text-sm">
+            <span className="text-primary-100/90">Saldo acumulado</span>
+            <span className={`font-semibold tabular-nums ${Number(data.accumulatedBalance) >= 0 ? 'text-white' : 'text-rose-200'}`}>{formatCurrency(data.accumulatedBalance)}</span>
+          </div>
+        </div>
+        <Card className="lg:col-span-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-5">
+            <CardStat label="Receitas" value={formatCurrency(data.totalIncome)} variant="success" />
+            <CardStat label="Gastos no cartão" value={formatCurrency(data.totalCreditSpending)} />
+            <CardStat label="Gastos no débito" value={formatCurrency(data.totalDebitSpending)} />
+            <CardStat label="Pago nas faturas" value={formatCurrency(data.totalPaidTowardsCards)} variant="success" />
+            <CardStat label="Faturas em aberto" value={formatCurrency(data.totalOpenOnCards)} variant={Number(data.totalOpenOnCards) > 0 ? 'warning' : 'default'} />
+            <CardStat label="Total gasto" value={formatCurrency(spent)} hint="cartão + débito" />
+          </div>
+        </Card>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-4">
-        <BudgetCard
-          month={month}
-          budget={budget}
-          spent={Number(data.totalCreditSpending) + Number(data.totalDebitSpending)}
-        />
-        <Card title="Por categoria" subtitle="Cartão e débito deste mês">
+      <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <BudgetCard month={month} budget={budget} spent={spent} />
+        <Card
+          title="Por categoria"
+          subtitle="Cartão e débito deste mês"
+          action={<Link href={`/analytics?month=${month}&period=1`} className="text-sm font-medium text-primary-600 dark:text-primary-400">Detalhes →</Link>}
+        >
           {categories.length === 0 ? (
             <p className="text-sm text-stone-500 dark:text-stone-400">Nenhum gasto neste mês.</p>
           ) : (
-            <div className="space-y-2">
-              {categories.map(item => (
-                <div key={item.category} className="flex items-center justify-between text-sm">
-                  <span className="text-stone-700 dark:text-stone-200">{item.category}</span>
-                  <span className="tabular-nums font-medium text-stone-800 dark:text-stone-100">{formatCurrency(item.amount)}</span>
-                </div>
+            <ul className="space-y-2.5">
+              {categories.slice(0, 7).map(item => (
+                <li key={item.category}>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-stone-700 dark:text-stone-200">{item.category}</span>
+                    <span className="tabular-nums font-medium text-stone-900 dark:text-stone-100">{formatCurrency(item.amount)}</span>
+                  </div>
+                  <div className="mt-1 h-1.5 rounded-full bg-stone-100 dark:bg-neutral-800 overflow-hidden">
+                    <div className="h-full rounded-full bg-[#0d9488] dark:bg-[#0f9f92]" style={{ width: `${maxCategory > 0 ? (Number(item.amount) / maxCategory) * 100 : 0}%` }} />
+                  </div>
+                </li>
               ))}
-            </div>
+              {categories.length > 7 && <li className="text-xs text-stone-500 dark:text-stone-400">+ {categories.length - 7} categorias</li>}
+            </ul>
           )}
         </Card>
       </div>
 
-      {/* Cards Section */}
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-stone-800 dark:text-stone-100">Cartões de Crédito</h2>
-          <Link 
-            href="/cards" 
-            className="text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium"
-          >
-            Ver todos →
-          </Link>
+      {/* Cartões */}
+      <section>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-semibold text-stone-900 dark:text-stone-100">Faturas do mês</h2>
+          <Link href="/cards" className="text-sm text-primary-600 dark:text-primary-400 font-medium">Ver cartões →</Link>
         </div>
-
         {data.cards.length === 0 ? (
           <Card>
-            <div className="text-center py-8">
-              <p className="text-stone-500 dark:text-stone-400 mb-4">Nenhum cartão cadastrado</p>
-              <Link
-                href="/cards"
-                className="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium"
-              >
-                Adicionar cartão
-              </Link>
-            </div>
+            <EmptyState title="Nenhum cartão cadastrado" action={<Link href="/cards" className="text-primary-600 dark:text-primary-400 font-medium">Adicionar cartão</Link>} />
           </Card>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {data.cards.map((card) => (
-              <Link key={card.id} href={`/cards/${card.id}?month=${month}`}>
-                <Card accentColor={card.color} className="hover:shadow-soft-lg cursor-pointer h-full">
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="font-semibold text-stone-800 dark:text-stone-100">{card.name}</h3>
-                    <span className={`text-xs px-2 py-1 rounded-full ${
-                      Number(card.openTotal) > 0 
-                        ? 'bg-yellow-100 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-300' 
-                        : 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-300'
-                    }`}>
-                      {Number(card.openTotal) > 0 ? 'Pendente' : 'Quitado'}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {data.cards.map(card => {
+              const total = Number(card.statementTotal)
+              const paidRatio = total > 0 ? Math.min(Number(card.paidTotal) / total, 1) : 0
+              const open = Number(card.openTotal) > 0
+              return (
+                <Link key={card.id} href={`/cards/${card.id}?month=${month}`} className="block rounded-2xl bg-white dark:bg-neutral-900 border border-stone-200/70 dark:border-neutral-800 shadow-soft p-4 hover:border-stone-300 dark:hover:border-neutral-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: card.color }} />
+                      <h3 className="font-medium text-stone-900 dark:text-stone-100 truncate">{card.name}</h3>
+                    </div>
+                    <span className={`chip ${open ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'}`}>
+                      {open ? 'Em aberto' : total > 0 ? 'Paga' : 'Sem gastos'}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-sm">
-                    <div>
-                      <p className="text-stone-500 dark:text-stone-400">Fatura</p>
-                      <p className="font-medium text-stone-800 dark:text-stone-100 tabular-nums">{formatCurrency(card.statementTotal)}</p>
-                    </div>
-                    <div>
-                      <p className="text-stone-500 dark:text-stone-400">Pago</p>
-                      <p className="font-medium text-green-600 dark:text-green-400 tabular-nums">{formatCurrency(card.paidTotal)}</p>
-                    </div>
-                    <div>
-                      <p className="text-stone-500 dark:text-stone-400">Aberto</p>
-                      <p className="font-medium text-yellow-600 dark:text-yellow-400 tabular-nums">{formatCurrency(card.openTotal)}</p>
-                    </div>
+                  <p className="mt-3 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">{formatCurrency(card.statementTotal)}</p>
+                  <div className="mt-2 h-1.5 rounded-full bg-stone-100 dark:bg-neutral-800 overflow-hidden">
+                    <div className="h-full rounded-full bg-emerald-500" style={{ width: `${paidRatio * 100}%` }} />
                   </div>
-                  <div className="mt-3 pt-3 border-t border-stone-100 dark:border-neutral-800 dark:border-neutral-800 text-xs text-stone-500 dark:text-stone-400">
-                    Vencimento: {formatDateDisplay(card.dueDate)}
+                  <div className="mt-2 flex justify-between text-xs text-stone-500 dark:text-stone-400">
+                    <span>Pago <span className="tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(card.paidTotal)}</span> · aberto <span className="tabular-nums text-amber-600 dark:text-amber-400">{formatCurrency(card.openTotal)}</span></span>
+                    <span>vence {formatDateDisplay(card.dueDate).slice(0, 5)}</span>
                   </div>
-                </Card>
-              </Link>
-            ))}
+                </Link>
+              )
+            })}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* A Receber Section - Combines Loans + Receivables */}
-      {(() => {
-        // Combine loans and receivables by person
-        const loansMap = new Map(data.loansSummary?.map(l => [l.borrowerName.toLowerCase(), l]) || [])
-        const receivablesMap = new Map(receivablesSummary.map(r => [r.personName.toLowerCase(), r]))
-        
-        // Get all unique person names
-        const chargesByPerson = new Map<string, typeof monthCharges>()
-        for (const charge of monthCharges) {
-          const key = charge.personName.toLowerCase()
-          const list = chargesByPerson.get(key) || []
-          list.push(charge)
-          chargesByPerson.set(key, list)
-        }
-
-        const allPersons = new Set([
-          ...(data.loansSummary?.map(l => l.borrowerName) || []),
-          ...receivablesSummary.map(r => r.personName),
-        ])
-        const knownPersons = new Set(Array.from(allPersons).map(name => name.toLowerCase()))
-        for (const charge of monthCharges) {
-          if (!knownPersons.has(charge.personName.toLowerCase())) {
-            allPersons.add(charge.personName)
-            knownPersons.add(charge.personName.toLowerCase())
-          }
-        }
-        
-        // Calculate combined totals
-        const totalReceivablesAmount = receivablesSummary.reduce((sum, r) => sum + Number(r.pendingAmount), 0)
-        const totalLoansOwed = Number(data.totalLoansOwed || 0)
-        const totalAReceber = totalLoansOwed + totalReceivablesAmount
-        
-        if (allPersons.size === 0) return null
-        
-        return (
-          <Card 
-            title="A Receber" 
-            subtitle={`${allPersons.size} pessoa(s)`}
-          >
-            <div className="space-y-4">
-              {/* Summary */}
-              <div className={`grid grid-cols-2 ${data.loansEnabled ? 'md:grid-cols-4' : 'md:grid-cols-2'} gap-4 p-4 bg-orange-50 dark:bg-orange-900/20 rounded-lg`}>
-                {data.loansEnabled && (
-                  <div>
-                    <p className="text-sm text-stone-500 dark:text-stone-400">Total Empréstimos</p>
-                    <p className="text-lg font-bold text-stone-800 dark:text-stone-100 tabular-nums">{formatCurrency(data.totalLoansOwed || '0')}</p>
+      {/* Cobranças */}
+      {people.length > 0 && (
+        <Card
+          title="Cobranças do mês"
+          subtitle={`${people.length} pessoa(s) · deve no total ${formatCurrency(totalOwed)}${data.loansEnabled ? ` · empréstimos ${formatCurrency(data.totalLoansOwed || '0')}` : ''}`}
+          action={<Link href={`/people?month=${month}`} className="text-sm font-medium text-primary-600 dark:text-primary-400">Abrir cobranças →</Link>}
+          padding={false}
+        >
+          <div className="px-5 pb-3 grid grid-cols-3 gap-3 text-sm">
+            <div><p className="text-xs text-stone-500 dark:text-stone-400">A cobrar</p><p className="font-semibold tabular-nums text-amber-600 dark:text-amber-400">{formatCurrency(monthCharges)}</p></div>
+            <div><p className="text-xs text-stone-500 dark:text-stone-400">Recebido</p><p className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(monthReceived)}</p></div>
+            <div><p className="text-xs text-stone-500 dark:text-stone-400">Falta</p><p className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">{formatCurrency(Math.max(monthCharges - monthReceived, 0))}</p></div>
+          </div>
+          <ul className="divide-y divide-stone-100 dark:divide-neutral-800 border-t border-stone-100 dark:border-neutral-800">
+            {people.map(person => {
+              const next = person.weekly?.slots.find(slot => slot.status !== 'past')
+              return (
+                <li key={person.personName} className="flex items-center gap-3 px-5 py-3">
+                  <div className="h-9 w-9 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 flex items-center justify-center text-sm font-semibold">
+                    {person.personName.charAt(0).toUpperCase()}
                   </div>
-                )}
-                <div>
-                  <p className="text-sm text-stone-500 dark:text-stone-400">{data.loansEnabled ? 'Total Outros' : 'A Receber'}</p>
-                  <p className="text-lg font-bold text-green-600 dark:text-green-400 tabular-nums">{formatCurrency(totalReceivablesAmount.toString())}</p>
-                </div>
-                {data.loansEnabled && (
-                  <div>
-                    <p className="text-sm text-stone-500 dark:text-stone-400">Empréstimos Este Mês</p>
-                    <p className="text-lg font-bold text-orange-600 dark:text-orange-400 tabular-nums">{formatCurrency(data.totalLoansThisMonth || '0')}</p>
+                  <Link href={`/people?month=${month}`} className="min-w-0 flex-1">
+                    <p className="font-medium text-stone-900 dark:text-stone-100 truncate">{person.personName}</p>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
+                      {person.weekly
+                        ? Number(person.weekly.remaining) > 0
+                          ? `${formatCurrency(person.weekly.perWeek)} ${next?.status === 'today' ? 'hoje' : `por ${WEEKDAY_NAMES[person.weekday]}`} · ${person.weekly.remainingSlots} até o fechamento`
+                          : 'Semanal · em dia'
+                        : Number(person.monthTotal) > 0 ? `Mensal · ${person.charges.length} item(ns)` : 'Sem parcela este mês'}
+                    </p>
+                  </Link>
+                  <div className="text-right">
+                    <p className={`font-semibold tabular-nums ${Number(person.remainingThisMonth) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                      {Number(person.monthTotal) > 0 ? formatCurrency(person.remainingThisMonth) : '—'}
+                    </p>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400">{Number(person.monthTotal) > 0 ? `de ${formatCurrency(person.monthTotal)}` : ''}</p>
                   </div>
-                )}
-                <div>
-                  <p className="text-sm text-stone-500 dark:text-stone-400">Total Geral</p>
-                  <p className="text-lg font-bold text-blue-600 dark:text-blue-400 tabular-nums">{formatCurrency(totalAReceber.toString())}</p>
-                </div>
-              </div>
+                  <ExportLoansButton month={month} borrowerName={person.personName} />
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
 
-              {/* People List */}
-              <div className="space-y-3">
-                {Array.from(allPersons).map((personName) => {
-                  const loan = loansMap.get(personName.toLowerCase())
-                  const receivable = receivablesMap.get(personName.toLowerCase())
-                  const personCharges = chargesByPerson.get(personName.toLowerCase()) || []
-                  const totalPerson = Number(loan?.totalOwed || 0) + Number(receivable?.pendingAmount || 0)
-                  const monthAmount = personCharges.reduce((sum, charge) => sum + Number(charge.amount), 0)
-                  
-                  return (
-                    <div 
-                      key={personName} 
-                      className="p-3 bg-gray-50 dark:bg-neutral-900 rounded-lg"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-orange-100 dark:bg-orange-900/50 text-orange-700 dark:text-orange-300 flex items-center justify-center font-bold">
-                            {personName.charAt(0).toUpperCase()}
-                          </div>
-                          <div>
-                            <p className="font-medium text-stone-800 dark:text-stone-100">{personName}</p>
-                            <p className="text-xs text-stone-500 dark:text-stone-400">
-                              {loan && <span>{loan.loanCount} empréstimo(s)</span>}
-                              {loan && receivable && <span> • </span>}
-                              {receivable && <span>{receivable.receivableCount} a receber</span>}
-                              {totalPerson > 0 && <span> • Saldo total: {formatCurrency(totalPerson.toString())}</span>}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <div className="text-right">
-                            {monthAmount > 0 ? (
-                              <>
-                                <p className="font-bold text-orange-600 dark:text-orange-400">
-                                  {formatCurrency(monthAmount.toString())}
-                                </p>
-                                <p className="text-xs text-stone-500 dark:text-stone-400">a cobrar neste mês</p>
-                              </>
-                            ) : (
-                              <p className="text-sm text-stone-400 dark:text-stone-500">
-                                Sem parcela este mês
-                              </p>
-                            )}
-                          </div>
-                          {/* Botão de download individual */}
-                          <ExportLoansButton month={month} borrowerName={personName} />
-                        </div>
-                      </div>
-                      
-                      <PersonCharges charges={personCharges} />
-                    </div>
-                  )
-                })}
-              </div>
-              
-              {/* Link para gerenciar receivables */}
-              <Link 
-                href="/receivables"
-                className="block text-center text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium py-2"
-              >
-                Gerenciar A Receber →
-              </Link>
-            </div>
-          </Card>
-        )
-      })()}
-
-      <Card title="Atividade Recente" subtitle="Últimas 10 transações">
+      <Card title="Atividade recente" subtitle="Últimos 10 lançamentos">
         <ActivityList activities={data.recentActivity} />
       </Card>
 
@@ -310,22 +228,14 @@ async function DashboardContent({ month }: { month: string }) {
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {[...Array(6)].map((_, i) => (
-          <div key={i} className="bg-white dark:bg-neutral-900 rounded-xl p-4 animate-pulse">
-            <div className="h-4 bg-gray-200 dark:bg-neutral-800 rounded w-20 mb-2" />
-            <div className="h-6 bg-gray-200 dark:bg-neutral-800 rounded w-24" />
-          </div>
-        ))}
+    <div className="space-y-5">
+      <div className="grid lg:grid-cols-3 gap-4">
+        <div className="h-44 rounded-2xl bg-stone-200 dark:bg-neutral-800 animate-pulse" />
+        <div className="lg:col-span-2 h-44 rounded-2xl bg-white dark:bg-neutral-900 animate-pulse" />
       </div>
-      <div className="bg-white dark:bg-neutral-900 rounded-xl p-4 animate-pulse">
-        <div className="h-6 bg-gray-200 dark:bg-neutral-800 rounded w-40 mb-4" />
-        <div className="space-y-3">
-          {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-12 bg-gray-200 dark:bg-neutral-800 rounded" />
-          ))}
-        </div>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="h-48 rounded-2xl bg-white dark:bg-neutral-900 animate-pulse" />
+        <div className="h-48 rounded-2xl bg-white dark:bg-neutral-900 animate-pulse" />
       </div>
     </div>
   )
