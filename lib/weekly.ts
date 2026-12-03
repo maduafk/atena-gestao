@@ -19,9 +19,9 @@ export interface WeeklyPlan {
   totalSlots: number
   remainingSlots: number
   perWeek: string // valor de cada quarta daqui até o fechamento
-  idealPerWeek: string // se tivesse dividido igual desde o começo do ciclo
-  expectedByToday: string // pelo plano igual, quanto já devia ter entrado até hoje
-  behind: string // quanto falta pra ficar em dia com o plano igual (0 se adiantado)
+  missedWeeks: number // semanas que já passaram sem nenhum pagamento
+  missedWeekValue: string // quanto vale cada semana sem pagamento, dividindo o que falta por igual entre as que não foram pagas
+  behind: string // soma das semanas que passaram sem pagamento (0 se todas foram pagas)
   slots: WeeklySlot[]
 }
 
@@ -119,11 +119,14 @@ export function buildWeeklyPlan(input: {
   const perWeek = targets.length > 0 ? shares[0] : remaining
   const shareBySlot = new Map(targets.map((item, i) => [item.index, shares[i]]))
 
-  const idealShares = splitCents(total, Math.max(dates.length, 1))
-  const expectedByToday = dates.length === 0
-    ? total
-    : idealShares.slice(0, elapsed.length).reduce((sum, value) => sum.plus(value), new Decimal(0))
-  const behind = Decimal.max(expectedByToday.minus(paid), 0)
+  // Atraso só existe quando uma semana passou sem nenhum pagamento. Valor adicionado no meio do mês
+  // entra nas próximas semanas e não deixa ninguém "atrasado" por semanas que já foram pagas.
+  const missed = dates.filter((date, index) => date < today && !paidBySlot.has(index)).length
+  const unpaidWeeks = missed + open.length
+  const missedWeekValue = missed > 0 && unpaidWeeks > 0 ? splitCents(remaining, unpaidWeeks)[0] : new Decimal(0)
+  const behind = missed > 0 && unpaidWeeks > 0
+    ? splitCents(remaining, unpaidWeeks).slice(0, missed).reduce((sum, value) => sum.plus(value), new Decimal(0))
+    : new Decimal(0)
 
   const slots: WeeklySlot[] = dates.map((date, index) => {
     const key = keys[index]
@@ -152,8 +155,8 @@ export function buildWeeklyPlan(input: {
     totalSlots: dates.length,
     remainingSlots: targets.length,
     perWeek: perWeek.toFixed(2),
-    idealPerWeek: (idealShares[0] ?? new Decimal(0)).toFixed(2),
-    expectedByToday: expectedByToday.toFixed(2),
+    missedWeeks: missed,
+    missedWeekValue: missedWeekValue.toFixed(2),
     behind: behind.toFixed(2),
     slots,
   }

@@ -25,8 +25,39 @@ test('recalcula com o que falta e as quartas que sobram', () => {
   assert.equal(plan.remainingSlots, 2)
   assert.equal(plan.remaining, '350.00')
   assert.equal(plan.perWeek, '175.00')
-  assert.equal(plan.expectedByToday, '300.00')
-  assert.equal(plan.behind, '150.00')
+  // Sem pagamentos por data, as 3 quartas que passaram contam como sem pagamento
+  assert.equal(plan.missedWeeks, 3)
+  assert.equal(plan.missedWeekValue, '70.00')
+  assert.equal(plan.behind, '210.00')
+})
+
+test('valor adicionado no meio do mês vai para as próximas semanas e não vira atraso', () => {
+  // Plano de 1100 (220 por quarta). Pagou 11/11 e 18/11. Hoje é quinta 19/11 e entrou mais 300 no mês.
+  const payments = [{ date: '2026-11-11', amount: '220' }, { date: '2026-11-18', amount: '220' }]
+  const plan = buildWeeklyPlan({ total: '1400', paid: '440', previousClosing, closing, weekday: 3, today: new Date(2026, 10, 19), payments })
+  assert.equal(plan.remaining, '960.00')
+  assert.equal(plan.remainingSlots, 3)
+  assert.equal(plan.perWeek, '320.00')
+  assert.equal(plan.missedWeeks, 0)
+  assert.equal(plan.behind, '0.00')
+  assert.deepEqual(plan.slots.map(slot => slot.status), ['paid', 'paid', 'upcoming', 'upcoming', 'upcoming'])
+})
+
+test('semana que passou sem pagamento: marcar como paga não muda o valor das próximas', () => {
+  // Pagou só 11/11. Hoje é quinta 26/11: 18 e 25 passaram sem pagamento. Faltam 800 para 4 semanas sem pagamento.
+  const payments = [{ date: '2026-11-11', amount: '200' }]
+  const plan = buildWeeklyPlan({ total: '1000', paid: '200', previousClosing, closing, weekday: 3, today: new Date(2026, 10, 26), payments })
+  assert.equal(plan.missedWeeks, 2)
+  assert.equal(plan.missedWeekValue, '200.00')
+  assert.equal(plan.behind, '400.00')
+  assert.equal(plan.perWeek, '400.00') // se não pagar as atrasadas, o que falta cai nas 2 quartas que sobram
+
+  const marked = buildWeeklyPlan({
+    total: '1000', paid: '600', previousClosing, closing, weekday: 3, today: new Date(2026, 10, 26),
+    payments: [...payments, { date: '2026-11-18', amount: '200' }, { date: '2026-11-25', amount: '200' }],
+  })
+  assert.equal(marked.perWeek, plan.missedWeekValue)
+  assert.equal(marked.missedWeeks, 0)
 })
 
 test('centavos que sobram ficam nas primeiras quartas e a soma fecha', () => {

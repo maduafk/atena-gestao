@@ -198,7 +198,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
       await addPastWeekPayments({
         personName: person.personName,
         statementMonth: month,
-        weeks: unpaidPast.map(slot => ({ date: slot.date, amount: weekly.idealPerWeek })),
+        weeks: unpaidPast.map(slot => ({ date: slot.date, amount: weekly.missedWeekValue })),
       })
       router.refresh()
     } catch (err) {
@@ -331,14 +331,23 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
                   Cobrar {nextSlot?.status === 'today' ? 'hoje' : `na próxima ${WEEKDAY_NAMES[weekly.weekday]}`}
                   {nextSlot && ` (${dayLabel(nextSlot.date)})`}
                 </p>
-                <p className="mt-1 text-3xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">{formatCurrency(weekly.perWeek)}</p>
+                <div className="mt-1 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                  <p className="text-3xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
+                    {formatCurrency(weekly.perWeek)}
+                    <span className="ml-1 text-sm font-normal text-stone-500 dark:text-stone-400">por semana</span>
+                  </p>
+                  <div className="text-right">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400">Precisa entrar até {dayLabel(weekly.deadline)}</p>
+                    <p className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">{formatCurrency(weekly.remaining)}</p>
+                  </div>
+                </div>
                 <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
                   {weekly.remainingSlots === 1 ? 'Última' : `${weekly.remainingSlots}`} {weekly.remainingSlots === 1 ? WEEKDAY_NAMES[weekly.weekday] : `${WEEKDAY_NAMES[weekly.weekday]}s`} até o fechamento em {dayLabel(weekly.deadline)}
-                  {person.deadlineCard ? ` (${person.deadlineCard})` : ''}.
+                  {person.deadlineCard ? ` (${person.deadlineCard})` : ''} · do mês {formatCurrency(weekly.total)}, já pago {formatCurrency(weekly.paid)}.
                 </p>
-                {Number(weekly.behind) > 0 && (
+                {weekly.missedWeeks > 0 && (
                   <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
-                    Pelo plano igual ({formatCurrency(weekly.idealPerWeek)} por semana) já deveria ter entrado {formatCurrency(weekly.expectedByToday)}. Está {formatCurrency(weekly.behind)} atrás.
+                    {weekly.missedWeeks === 1 ? '1 semana passou' : `${weekly.missedWeeks} semanas passaram`} sem pagamento registrado ({formatCurrency(weekly.missedWeekValue)} cada, {formatCurrency(weekly.behind)} no total). Esse valor já está somado nas próximas semanas.
                   </p>
                 )}
               </>
@@ -352,7 +361,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
                       <button
                         key={slot.date}
                         type="button"
-                        onClick={() => openPayment(slot.date, weekly.idealPerWeek)}
+                        onClick={() => openPayment(slot.date, weekly.missedWeekValue)}
                         className="chip bg-stone-200/70 text-stone-500 dark:bg-neutral-800 dark:text-stone-400 hover:bg-stone-300/70 dark:hover:bg-neutral-700"
                         title="Já passou sem pagamento registrado. Clique para registrar."
                       >
@@ -381,10 +390,10 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
                 })}
               </div>
             )}
-            {unpaidPast.length > 0 && Number(weekly.idealPerWeek) > 0 && (
+            {unpaidPast.length > 0 && Number(weekly.missedWeekValue) > 0 && (
               <div className="mt-3">
                 <Button size="sm" variant="secondary" loading={saving} onClick={markPastPaid}>
-                  Marcar {unpaidPast.length === 1 ? 'a semana anterior' : `as ${unpaidPast.length} semanas anteriores`} como paga{unpaidPast.length === 1 ? '' : 's'} ({formatCurrency(weekly.idealPerWeek)} cada)
+                  Marcar {unpaidPast.length === 1 ? 'a semana anterior' : `as ${unpaidPast.length} semanas anteriores`} como paga{unpaidPast.length === 1 ? '' : 's'} ({formatCurrency(weekly.missedWeekValue)} cada)
                 </Button>
               </div>
             )}
