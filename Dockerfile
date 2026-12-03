@@ -13,7 +13,9 @@ RUN npm ci
 COPY . .
 # O build não acessa o banco nem usa o segredo: valores de mentira só para o build passar.
 # Os de verdade vêm do deploy/.env quando o app roda.
-RUN DATABASE_URL=postgresql://build:build@localhost:5432/build \n    AUTH_SECRET=somente-para-o-build-nao-e-usado-em-producao-0000 \n    npm run build
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build \
+    AUTH_SECRET=somente-para-o-build-nao-e-usado-em-producao-0000 \
+    npm run build
 
 FROM base AS run
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
