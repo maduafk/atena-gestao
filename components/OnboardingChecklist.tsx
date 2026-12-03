@@ -24,11 +24,12 @@ export default function OnboardingChecklist({ status }: { status: OnboardingStat
   if (hidden || done === steps.length) return null
 
   return (
-    <section className="rounded-2xl border border-primary-200 dark:border-primary-900/60 bg-primary-50/70 dark:bg-primary-950/30 p-5" aria-label="Primeiros passos">
+    <section className="panel p-5" aria-label="Primeiros passos">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold text-stone-900 dark:text-stone-50">Comece com tudo anotado</p>
-          <p className="text-sm text-stone-600 dark:text-stone-300">Em vez de digitar compra por compra, traga os arquivos do banco. {done} de {steps.length} feitos.</p>
+          <p className="eyebrow">Primeiros passos · {done}/{steps.length}</p>
+          <p className="mt-0.5 font-display text-xl font-bold text-ink dark:text-stone-50">Comece com tudo anotado</p>
+          <p className="text-sm text-stone-600 dark:text-stone-300">Em vez de digitar compra por compra, traga os arquivos do banco.</p>
         </div>
         <button
           type="button"
@@ -43,9 +44,9 @@ export default function OnboardingChecklist({ status }: { status: OnboardingStat
           <li key={step.title}>
             <Link
               href={step.href}
-              className={`flex h-full gap-3 rounded-xl border p-3 ${step.done ? 'border-transparent bg-white/50 dark:bg-neutral-900/40 opacity-70' : 'border-stone-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:border-primary-400'}`}
+              className={`flex h-full gap-3 rounded-xl border-2 p-3 ${step.done ? 'border-transparent bg-paper dark:bg-neutral-950/50 opacity-70' : 'border-ink dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-primary-50 dark:hover:bg-neutral-800 hover-lift'}`}
             >
-              <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${step.done ? 'bg-emerald-500 text-white' : 'bg-primary-600 text-white'}`}>
+              <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-ink dark:border-neutral-950 font-display text-sm font-bold ${step.done ? 'bg-ink text-primary-400' : 'bg-primary-400 text-ink'}`}>
                 {step.done ? '✓' : index + 1}
               </span>
               <span>

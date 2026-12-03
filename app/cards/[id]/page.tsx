@@ -312,14 +312,14 @@ export default function CardDetailPage() {
         )}
 
         {/* Current Month Banner */}
-        <div className="bg-primary-600 dark:bg-primary-700 text-white rounded-xl p-4 mb-6 flex items-center justify-between">
-          <div>
-            <p className="text-primary-200 text-sm">Visualizando fatura de</p>
-            <p className="text-2xl font-bold">{displayMonth}</p>
+        <div className="bg-primary-400 text-ink border-2 border-ink dark:border-neutral-950 shadow-soft rounded-2xl p-4 mb-6 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="eyebrow !text-ink/70">Visualizando fatura de</p>
+            <p className="font-display text-xl sm:text-2xl font-bold first-letter:uppercase">{displayMonth}</p>
           </div>
-          <div className="text-right">
-            <p className="text-primary-200 text-sm">Vencimento</p>
-            <p className="text-lg font-semibold">{formatDateDisplay(dueDate)}</p>
+          <div className="text-right shrink-0 rounded-xl bg-ink text-primary-400 px-3 py-2">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-primary-200/80">Vencimento</p>
+            <p className="font-display text-base sm:text-lg font-bold tabular-nums">{formatDateDisplay(dueDate)}</p>
           </div>
         </div>
 
@@ -351,14 +351,8 @@ export default function CardDetailPage() {
                 value={formatCurrency(summary?.openTotal || '0')} 
                 variant={openTotal > 0 ? 'warning' : 'success'} 
               />
-              <div>
-                <p className="text-sm text-stone-500 dark:text-stone-400">Fechamento</p>
-                <p className="text-xl font-bold text-stone-800 dark:text-white">{formatDateDisplay(closingDate)}</p>
-              </div>
-              <div>
-                <p className="text-sm text-stone-500 dark:text-stone-400">Vencimento</p>
-                <p className="text-xl font-bold text-stone-800 dark:text-white">{formatDateDisplay(dueDate)}</p>
-              </div>
+              <CardStat label="Fechamento" value={formatDateDisplay(closingDate)} />
+              <CardStat label="Vencimento" value={formatDateDisplay(dueDate)} />
             </div>
           )}
         </Card>
@@ -430,7 +424,7 @@ export default function CardDetailPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="table-clean">
                   <thead>
                     <tr className="border-b border-stone-100 dark:border-neutral-800 dark:border-neutral-800">
                       <th className="text-left py-2 font-medium text-stone-500 dark:text-stone-400">Descrição</th>
@@ -604,7 +598,7 @@ export default function CardDetailPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="table-clean">
                   <thead>
                     <tr className="border-b border-stone-100 dark:border-neutral-800">
                       <th className="text-left py-2 font-medium text-stone-500">Pessoa</th>

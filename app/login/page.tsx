@@ -112,16 +112,16 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-md animate-fade-in">
-        <div className="bg-white/80 dark:bg-neutral-900/80 backdrop-blur-xl rounded-3xl shadow-soft-lg border border-stone-200/50 dark:border-neutral-800/50 p-8">
+        <div className="bg-white dark:bg-neutral-900 rounded-3xl shadow-soft-lg border-2 border-ink dark:border-neutral-700 p-8">
           {/* Logo */}
           <div className="text-center mb-8">
-            <img 
-              src="/logo.png" 
-              alt="Atena Gestão" 
-              className="w-24 h-24 mx-auto mb-5 rounded-2xl shadow-soft hover:scale-105 transition-transform"
-            />
-            <h1 className="text-2xl font-semibold text-stone-800 dark:text-stone-100">Atena</h1>
-            <p className="text-stone-500 dark:text-stone-400 mt-1">Gestão Financeira Pessoal</p>
+            <h1 className="sr-only">Cash.exe</h1>
+            <img src="/brand/logo-full.png" alt="Cash.exe" className="mx-auto w-56 h-auto dark:hidden" />
+            <div className="hidden dark:flex flex-col items-center gap-3">
+              <img src="/brand/icon.png" alt="" className="w-28 h-28 -rotate-6" />
+              <img src="/brand/wordmark-white.png" alt="Cash.exe" className="h-9 w-auto" />
+            </div>
+            <p className="mt-4 font-mono text-xs font-medium uppercase tracking-wider text-stone-500 dark:text-stone-400">seu dinheiro, sem voar embora</p>
           </div>
 
           {step === 'credentials' ? (

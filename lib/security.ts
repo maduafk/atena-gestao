@@ -1,5 +1,5 @@
 /**
- * Módulo de Segurança - Atena Gestão
+ * Módulo de Segurança - Cash.exe
  * 
  * Contém funções para:
  * - Rate limiting

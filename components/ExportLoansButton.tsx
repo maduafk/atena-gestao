@@ -103,7 +103,7 @@ export default function ExportLoansButton({ month, borrowerName }: ExportLoansBu
       doc.setTextColor(...mediumGray)
       doc.setFontSize(8)
       doc.setFont('helvetica', 'normal')
-      doc.text('Atena Gestão', pageWidth / 2, pageHeight - 10, { align: 'center' })
+      doc.text('Cash.exe', pageWidth / 2, pageHeight - 10, { align: 'center' })
 
       const fileName = `cobranca_${borrowerName.toLowerCase().replace(/\s+/g, '_')}_${month}.pdf`
       doc.save(fileName)

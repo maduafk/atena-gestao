@@ -1,19 +1,17 @@
 import type { Metadata, Viewport } from 'next'
-import { Plus_Jakarta_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  display: 'swap',
-})
+// Fontes guardadas no projeto (variáveis: um arquivo serve para todos os pesos).
+const body = localFont({ src: './fonts/inter.woff2', weight: '100 900', display: 'swap', variable: '--font-body' })
+const display = localFont({ src: './fonts/space-grotesk.woff2', weight: '300 700', display: 'swap', variable: '--font-display' })
+const mono = localFont({ src: './fonts/jetbrains-mono.woff2', weight: '100 800', display: 'swap', variable: '--font-mono' })
 
 export const metadata: Metadata = {
-  title: 'Atena - Gestão Financeira',
-  description: 'Controle de cartões, gastos, cobranças e análises',
-  icons: {
-    icon: '/logo.png',
-    apple: '/logo.png',
-  },
+  title: 'Cash.exe',
+  description: 'Cartões, gastos, cobranças, assinaturas e análises',
+  applicationName: 'Cash.exe',
+  appleWebApp: { capable: true, title: 'Cash.exe', statusBarStyle: 'default' },
 }
 
 export const viewport: Viewport = {
@@ -21,8 +19,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f6f7f6' },
-    { media: '(prefers-color-scheme: dark)', color: '#0b0b0c' },
+    { media: '(prefers-color-scheme: light)', color: '#ededea' },
+    { media: '(prefers-color-scheme: dark)', color: '#0e0f0d' },
   ],
 }
 
@@ -35,11 +33,11 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" suppressHydrationWarning className={`${body.variable} ${display.variable} ${mono.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className={`${jakarta.className} app-shell antialiased`}>
+      <body className="font-sans app-shell antialiased">
         {children}
       </body>
     </html>

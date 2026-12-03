@@ -208,7 +208,7 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
     doc.setTextColor(...mediumGray)
     doc.setFontSize(8)
     doc.setFont('helvetica', 'normal')
-    doc.text('Atena Gestão', pageWidth / 2, pageHeight - 10, { align: 'center' })
+    doc.text('Cash.exe', pageWidth / 2, pageHeight - 10, { align: 'center' })
 
     doc.save(`extrato-${month}.pdf`)
   }
@@ -260,8 +260,8 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 px-5 pb-5">
-        <div className="rounded-xl border border-stone-200/70 dark:border-neutral-800 p-4">
-          <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Entradas</p>
+        <div className="rounded-xl border-2 border-ink/15 dark:border-neutral-800 bg-paper/60 dark:bg-neutral-950/40 p-4">
+          <p className="eyebrow">Entradas</p>
           <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">+{formatCurrency(totalEntradas.toString())}</p>
           <div className="mt-2 space-y-0.5 text-xs text-stone-500 dark:text-stone-400">
             <p className="flex justify-between"><span>Receitas</span><span className="tabular-nums">{formatCurrency(data.summary.totalIncome.toString())}</span></p>
@@ -270,16 +270,16 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
             )}
           </div>
         </div>
-        <div className="rounded-xl border border-stone-200/70 dark:border-neutral-800 p-4">
-          <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Saídas</p>
+        <div className="rounded-xl border-2 border-ink/15 dark:border-neutral-800 bg-paper/60 dark:bg-neutral-950/40 p-4">
+          <p className="eyebrow">Saídas</p>
           <p className="mt-1 text-xl font-semibold tabular-nums text-rose-600 dark:text-rose-400">-{formatCurrency(totalSaidas.toString())}</p>
           <div className="mt-2 space-y-0.5 text-xs text-stone-500 dark:text-stone-400">
             <p className="flex justify-between"><span>Cartão de crédito</span><span className="tabular-nums">{formatCurrency(data.summary.totalCredit.toString())}</span></p>
             <p className="flex justify-between"><span>Débito</span><span className="tabular-nums">{formatCurrency(data.summary.totalDebit.toString())}</span></p>
           </div>
         </div>
-        <div className="rounded-xl border border-stone-200/70 dark:border-neutral-800 p-4">
-          <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Saldo</p>
+        <div className="rounded-xl border-2 border-ink/15 dark:border-neutral-800 bg-paper/60 dark:bg-neutral-950/40 p-4">
+          <p className="eyebrow">Saldo</p>
           <p className={`mt-1 text-xl font-semibold tabular-nums ${data.summary.accumulatedBalance >= 0 ? 'text-stone-900 dark:text-stone-50' : 'text-rose-600 dark:text-rose-400'}`}>
             {formatCurrency(data.summary.accumulatedBalance.toString())}
           </p>

@@ -116,8 +116,8 @@ export default function SubscriptionsView({ subscriptions, suggestions, cards }:
         <Stat label="Por mês" value={formatCurrency(monthly)} hint={`${active.length} ativa(s)`} />
         <Stat label="Por ano" value={formatCurrency(monthly * 12)} />
         <Stat label="Economia com cancelamentos" value={formatCurrency(savedMonthly)} hint="por mês" tone="text-emerald-600 dark:text-emerald-400" />
-        <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-stone-200/70 dark:border-neutral-800 p-4 shadow-soft">
-          <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Onde cai</p>
+        <div className="rounded-2xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 p-4 shadow-soft">
+          <p className="eyebrow">Onde cai</p>
           {byPayment.size === 0 ? <p className="mt-1 text-sm text-stone-400">—</p> : (
             <ul className="mt-1 space-y-0.5 text-sm">
               {Array.from(byPayment.entries()).map(([label, value]) => (
@@ -325,9 +325,9 @@ export default function SubscriptionsView({ subscriptions, suggestions, cards }:
 
 function Stat({ label, value, hint, tone = 'text-stone-900 dark:text-stone-50' }: { label: string; value: string; hint?: string; tone?: string }) {
   return (
-    <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-stone-200/70 dark:border-neutral-800 p-4 shadow-soft">
-      <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{label}</p>
-      <p className={`mt-1 text-lg sm:text-xl font-semibold tabular-nums ${tone}`}>{value}</p>
+    <div className="rounded-2xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 p-4 shadow-soft">
+      <p className="eyebrow">{label}</p>
+      <p className={`mt-1 text-xl sm:text-2xl figure ${tone}`}>{value}</p>
       {hint && <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">{hint}</p>}
     </div>
   )

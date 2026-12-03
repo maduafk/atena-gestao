@@ -10,20 +10,23 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Verde-azulado da marca (mesmo tom do logo)
+        // Verde da nota do Cash.exe. 400 é o verde da logo; 600+ servem para texto e fundo com letra branca.
         primary: {
-          50: '#effaf8',
-          100: '#d7f1ec',
-          200: '#b0e2da',
-          300: '#7fcbc1',
-          400: '#4fada3',
-          500: '#3d8585',
-          600: '#2f6d6e',
-          700: '#285758',
-          800: '#234748',
-          900: '#1f3c3d',
-          950: '#0d2223',
+          50: '#f3fbec',
+          100: '#e3f6d3',
+          200: '#c8edaa',
+          300: '#a6e27e',
+          400: '#7ed957',
+          500: '#5fc23a',
+          600: '#2d8419',
+          700: '#256b16',
+          800: '#1f5615',
+          900: '#1b4714',
+          950: '#0b2707',
         },
+        // Preto do contorno da logo
+        ink: '#141414',
+        paper: '#ededea',
         dark: {
           50: '#f7f7f7',
           100: '#e3e3e3',
@@ -38,12 +41,19 @@ const config: Config = {
           950: '#0d0d0d',
         },
       },
+      fontFamily: {
+        sans: ['var(--font-body)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'var(--font-body)', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
+      },
       borderRadius: {
         '4xl': '2rem',
       },
       boxShadow: {
-        soft: '0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06)',
-        'soft-lg': '0 12px 32px -12px rgba(16, 24, 40, 0.18), 0 2px 6px rgba(16, 24, 40, 0.05)',
+        // Sombra "dura", como o contorno do desenho
+        soft: '3px 3px 0 0 rgb(20 20 20)',
+        'soft-lg': '6px 6px 0 0 rgb(20 20 20)',
+        press: '1px 1px 0 0 rgb(20 20 20)',
       },
     },
   },

@@ -8,13 +8,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className = '', variant = 'primary', size = 'md', loading, children, disabled, type = 'button', ...props }, ref) => {
-    const baseStyles = 'inline-flex items-center justify-center gap-1.5 font-medium rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] whitespace-nowrap'
+    const baseStyles = 'inline-flex items-center justify-center gap-1.5 font-semibold rounded-xl focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-400/50 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap'
+    // Botões com contorno e sombra dura: ao clicar, afundam.
+    const raised = 'border-2 border-ink dark:border-neutral-950 shadow-soft hover:-translate-x-px hover:-translate-y-px active:translate-x-[2px] active:translate-y-[2px] active:shadow-press disabled:hover:translate-x-0 disabled:hover:translate-y-0'
 
     const variants = {
-      primary: 'bg-primary-600 text-white hover:bg-primary-700 focus-visible:ring-primary-400 shadow-sm',
-      secondary: 'bg-white dark:bg-neutral-800 text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-neutral-700 focus-visible:ring-stone-400 border border-stone-200 dark:border-neutral-700',
-      danger: 'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-400 shadow-sm',
-      ghost: 'bg-transparent text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-neutral-800 focus-visible:ring-stone-400',
+      primary: `bg-primary-400 text-ink hover:bg-primary-300 ${raised}`,
+      secondary: `bg-white dark:bg-neutral-800 text-ink dark:text-stone-100 hover:bg-stone-50 dark:hover:bg-neutral-700 ${raised}`,
+      danger: `bg-rose-500 text-white hover:bg-rose-600 ${raised}`,
+      ghost: 'bg-transparent text-stone-700 dark:text-stone-300 hover:bg-ink/5 dark:hover:bg-white/10 border-2 border-transparent',
     }
 
     const sizes = {

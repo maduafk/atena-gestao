@@ -375,7 +375,7 @@ export default function BillReconcile({ cards }: { cards: CardOption[] }) {
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl bg-stone-100 dark:bg-neutral-800 p-1 text-sm" role="tablist">
+            <div className="inline-flex rounded-xl border-2 border-ink dark:border-neutral-700 bg-white dark:bg-neutral-900 p-1 text-sm" role="tablist">
               {([
                 ['summary', 'Resumo'],
                 ['loans', `Empréstimos (${loans.length})`],
@@ -387,7 +387,7 @@ export default function BillReconcile({ cards }: { cards: CardOption[] }) {
                   role="tab"
                   aria-selected={tab === value}
                   onClick={() => setTab(value)}
-                  className={`px-3 py-1.5 rounded-lg font-medium ${tab === value ? 'bg-white dark:bg-neutral-950 text-stone-900 dark:text-stone-100 shadow-sm' : 'text-stone-500 dark:text-stone-400'}`}
+                  className={`px-3 py-1.5 rounded-lg font-medium ${tab === value ? 'bg-ink text-white dark:bg-primary-400 dark:text-ink' : 'text-stone-500 dark:text-stone-400'}`}
                 >
                   {label}
                 </button>
@@ -430,7 +430,7 @@ export default function BillReconcile({ cards }: { cards: CardOption[] }) {
                           <span className="font-medium tabular-nums text-stone-900 dark:text-stone-100">{formatCurrency(item.amount)}</span>
                         </div>
                         <div className="mt-1 h-1.5 rounded-full bg-stone-100 dark:bg-neutral-800 overflow-hidden">
-                          <div className="h-full rounded-full bg-[#0d9488] dark:bg-[#0f9f92]" style={{ width: `${maxCategory > 0 ? (item.amount / maxCategory) * 100 : 0}%` }} />
+                          <div className="h-full rounded-full bg-primary-600 dark:bg-primary-400" style={{ width: `${maxCategory > 0 ? (item.amount / maxCategory) * 100 : 0}%` }} />
                         </div>
                       </li>
                     ))}
@@ -602,8 +602,8 @@ export default function BillReconcile({ cards }: { cards: CardOption[] }) {
 function Stat({ label, value, hint, tone = 'text-stone-900 dark:text-stone-50', strong = false }: { label: string; value: number; hint?: string; tone?: string; strong?: boolean }) {
   return (
     <div className={`rounded-2xl border p-4 shadow-soft ${strong ? 'bg-primary-50/70 dark:bg-primary-950/30 border-primary-200 dark:border-primary-900/60' : 'bg-white dark:bg-neutral-900 border-stone-200/70 dark:border-neutral-800'}`}>
-      <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{label}</p>
-      <p className={`mt-1 text-lg sm:text-xl font-semibold tabular-nums ${tone}`}>{value < 0 ? `− ${formatCurrency(-value)}` : formatCurrency(value)}</p>
+      <p className="eyebrow">{label}</p>
+      <p className={`mt-1 text-xl sm:text-2xl figure ${tone}`}>{value < 0 ? `− ${formatCurrency(-value)}` : formatCurrency(value)}</p>
       {hint && <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">{hint}</p>}
     </div>
   )

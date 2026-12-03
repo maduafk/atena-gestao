@@ -61,7 +61,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
 function QuickLink({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className="chip !px-3 !py-1.5 bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 text-stone-600 dark:text-stone-300 hover:border-primary-300 hover:text-primary-700 dark:hover:text-primary-300">
+    <Link href={href} className="chip !px-3 !py-1.5 bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 text-ink dark:text-stone-200 hover:bg-primary-400 hover:text-ink">
       {label}
     </Link>
   )
@@ -90,13 +90,15 @@ async function DashboardContent({ month }: { month: string }) {
 
       {/* Saldo e números do mês */}
       <div className="grid lg:grid-cols-3 gap-4">
-        <div className="rounded-2xl p-5 sm:p-6 bg-gradient-to-br from-primary-700 to-primary-900 text-white shadow-soft-lg">
-          <p className="text-sm text-primary-100/90">Saldo do mês</p>
-          <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{formatCurrency(data.balance)}</p>
-          <p className="mt-1 text-xs text-primary-100/80">Receitas − débito − pagamentos de fatura</p>
-          <div className="mt-5 pt-4 border-t border-white/15 flex items-center justify-between text-sm">
-            <span className="text-primary-100/90">Saldo acumulado</span>
-            <span className={`font-semibold tabular-nums ${Number(data.accumulatedBalance) >= 0 ? 'text-white' : 'text-rose-200'}`}>{formatCurrency(data.accumulatedBalance)}</span>
+        <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-primary-400 text-ink border-2 border-ink dark:border-neutral-950 shadow-soft-lg">
+          {/* nota com asas da marca, de enfeite no canto */}
+          <img src="/brand/icon.png" alt="" aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-8 h-36 w-36 rotate-12 opacity-25" />
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider">Saldo do mês</p>
+          <p className={`mt-1 figure text-[2.6rem] leading-none ${Number(data.balance) < 0 ? 'text-rose-700' : ''}`}>{formatCurrency(data.balance)}</p>
+          <p className="mt-2 text-xs text-ink/70">Receitas − débito − pagamentos de fatura</p>
+          <div className="relative mt-5 rounded-xl bg-ink text-white px-3.5 py-2.5 flex items-center justify-between text-sm">
+            <span className="text-white/80">Saldo acumulado</span>
+            <span className={`figure ${Number(data.accumulatedBalance) >= 0 ? 'text-primary-300' : 'text-rose-300'}`}>{formatCurrency(data.accumulatedBalance)}</span>
           </div>
         </div>
         <Card className="lg:col-span-2">
@@ -129,7 +131,7 @@ async function DashboardContent({ month }: { month: string }) {
                     <span className="tabular-nums font-medium text-stone-900 dark:text-stone-100">{formatCurrency(item.amount)}</span>
                   </div>
                   <div className="mt-1 h-1.5 rounded-full bg-stone-100 dark:bg-neutral-800 overflow-hidden">
-                    <div className="h-full rounded-full bg-[#0d9488] dark:bg-[#0f9f92]" style={{ width: `${maxCategory > 0 ? (Number(item.amount) / maxCategory) * 100 : 0}%` }} />
+                    <div className="h-full rounded-full bg-primary-600 dark:bg-primary-400" style={{ width: `${maxCategory > 0 ? (Number(item.amount) / maxCategory) * 100 : 0}%` }} />
                   </div>
                 </li>
               ))}
@@ -142,7 +144,7 @@ async function DashboardContent({ month }: { month: string }) {
       {/* Cartões */}
       <section>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold text-stone-900 dark:text-stone-100">Faturas do mês</h2>
+          <h2 className="font-display text-xl font-bold text-ink dark:text-stone-100">Faturas do mês</h2>
           <Link href="/cards" className="text-sm text-primary-600 dark:text-primary-400 font-medium">Ver cartões →</Link>
         </div>
         {data.cards.length === 0 ? (
@@ -156,19 +158,19 @@ async function DashboardContent({ month }: { month: string }) {
               const paidRatio = total > 0 ? Math.min(Number(card.paidTotal) / total, 1) : 0
               const open = Number(card.openTotal) > 0
               return (
-                <Link key={card.id} href={`/cards/${card.id}?month=${month}`} className="block rounded-2xl bg-white dark:bg-neutral-900 border border-stone-200/70 dark:border-neutral-800 shadow-soft p-4 hover:border-stone-300 dark:hover:border-neutral-700">
+                <Link key={card.id} href={`/cards/${card.id}?month=${month}`} className="block panel hover-lift p-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: card.color }} />
-                      <h3 className="font-medium text-stone-900 dark:text-stone-100 truncate">{card.name}</h3>
+                      <span className="h-4 w-6 shrink-0 rounded border-2 border-ink dark:border-neutral-950" style={{ backgroundColor: card.color }} />
+                      <h3 className="font-display font-semibold text-ink dark:text-stone-100 truncate">{card.name}</h3>
                     </div>
                     <span className={`chip ${open ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'}`}>
                       {open ? 'Em aberto' : total > 0 ? 'Paga' : 'Sem gastos'}
                     </span>
                   </div>
-                  <p className="mt-3 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">{formatCurrency(card.statementTotal)}</p>
-                  <div className="mt-2 h-1.5 rounded-full bg-stone-100 dark:bg-neutral-800 overflow-hidden">
-                    <div className="h-full rounded-full bg-emerald-500" style={{ width: `${paidRatio * 100}%` }} />
+                  <p className="mt-3 figure text-2xl text-ink dark:text-stone-50">{formatCurrency(card.statementTotal)}</p>
+                  <div className="mt-2 h-2.5 rounded-full border-2 border-ink dark:border-neutral-700 bg-white dark:bg-neutral-800 overflow-hidden">
+                    <div className="h-full bg-primary-400" style={{ width: `${paidRatio * 100}%` }} />
                   </div>
                   <div className="mt-2 flex justify-between text-xs text-stone-500 dark:text-stone-400">
                     <span>Pago <span className="tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(card.paidTotal)}</span> · aberto <span className="tabular-nums text-amber-600 dark:text-amber-400">{formatCurrency(card.openTotal)}</span></span>
@@ -190,16 +192,16 @@ async function DashboardContent({ month }: { month: string }) {
           padding={false}
         >
           <div className="px-5 pb-3 grid grid-cols-3 gap-3 text-sm">
-            <div><p className="text-xs text-stone-500 dark:text-stone-400">A cobrar</p><p className="font-semibold tabular-nums text-amber-600 dark:text-amber-400">{formatCurrency(monthCharges)}</p></div>
-            <div><p className="text-xs text-stone-500 dark:text-stone-400">Recebido</p><p className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(monthReceived)}</p></div>
-            <div><p className="text-xs text-stone-500 dark:text-stone-400">Falta</p><p className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">{formatCurrency(Math.max(monthCharges - monthReceived, 0))}</p></div>
+            <div><p className="eyebrow">A cobrar</p><p className="font-semibold tabular-nums text-amber-600 dark:text-amber-400">{formatCurrency(monthCharges)}</p></div>
+            <div><p className="eyebrow">Recebido</p><p className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(monthReceived)}</p></div>
+            <div><p className="eyebrow">Falta</p><p className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">{formatCurrency(Math.max(monthCharges - monthReceived, 0))}</p></div>
           </div>
           <ul className="divide-y divide-stone-100 dark:divide-neutral-800 border-t border-stone-100 dark:border-neutral-800">
             {people.map(person => {
               const next = person.weekly?.slots.find(slot => (slot.status === 'today' || slot.status === 'upcoming') && Number(slot.suggested) > 0)
               return (
                 <li key={person.personName} className="flex items-center gap-3 px-5 py-3">
-                  <div className="h-9 w-9 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 flex items-center justify-center text-sm font-semibold">
+                  <div className="h-9 w-9 shrink-0 rounded-full border-2 border-ink dark:border-neutral-950 bg-primary-400 text-ink flex items-center justify-center font-display text-sm font-bold">
                     {person.personName.charAt(0).toUpperCase()}
                   </div>
                   <Link href={`/people?month=${month}`} className="min-w-0 flex-1">

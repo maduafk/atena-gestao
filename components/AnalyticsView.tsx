@@ -9,7 +9,7 @@ import { formatCurrency, formatMonthDisplay, parseStatementMonth } from '@/lib/u
 
 // Paleta validada (claro e escuro) para as duas séries: cartão e débito.
 const SERIES = {
-  card: { label: 'Cartão', className: 'bg-[#0d9488] dark:bg-[#0f9f92]' },
+  card: { label: 'Cartão', className: 'bg-primary-600 dark:bg-primary-400' },
   debit: { label: 'Débito', className: 'bg-[#d97706]' },
 }
 
@@ -148,7 +148,7 @@ export default function AnalyticsView({ analysis, month, period, includeLoans }:
     <div className="space-y-5">
       {/* Filtros em uma linha */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-xl bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 p-1 text-sm">
+        <div className="inline-flex rounded-xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 p-1 text-sm">
           {[1, 3, 6, 12].map(option => (
             <Link
               key={option}
@@ -161,7 +161,7 @@ export default function AnalyticsView({ analysis, month, period, includeLoans }:
         </div>
         <Link
           href={href({ loans: includeLoans ? null : '1' })}
-          className="inline-flex items-center gap-2 rounded-xl bg-white dark:bg-neutral-900 border border-stone-200 dark:border-neutral-800 px-3 py-2 text-sm text-stone-600 dark:text-stone-300"
+          className="inline-flex items-center gap-2 rounded-xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 px-3 py-2 text-sm text-stone-600 dark:text-stone-300"
           role="switch"
           aria-checked={includeLoans}
         >
@@ -190,24 +190,24 @@ export default function AnalyticsView({ analysis, month, period, includeLoans }:
           {/* Números principais */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Card>
-              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Total gasto</p>
+              <p className="eyebrow">Total gasto</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">{formatCurrency(analysis.total)}</p>
               <div className="mt-1"><ChangeBadge current={analysis.total} previous={analysis.previousTotal} /></div>
             </Card>
             <Card>
-              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{multiMonth ? 'Média por mês' : 'Média por dia'}</p>
+              <p className="eyebrow">{multiMonth ? 'Média por mês' : 'Média por dia'}</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
                 {formatCurrency(multiMonth ? analysis.averagePerMonth : analysis.total / new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate())}
               </p>
               <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{analysis.items.length} lançamentos</p>
             </Card>
             <Card>
-              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Cartão · Débito</p>
+              <p className="eyebrow">Cartão · Débito</p>
               <p className="mt-1 text-lg font-semibold tabular-nums text-stone-900 dark:text-stone-50">{formatCurrency(analysis.card)}</p>
               <p className="text-sm tabular-nums text-stone-600 dark:text-stone-300">{formatCurrency(analysis.debit)} no débito</p>
             </Card>
             <Card>
-              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Sobra (receitas − gastos)</p>
+              <p className="eyebrow">Sobra (receitas − gastos)</p>
               <p className={`mt-1 text-2xl font-semibold tabular-nums ${leftover >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>{formatCurrency(leftover)}</p>
               <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">receitas {formatCurrency(analysis.income)}</p>
             </Card>
@@ -235,7 +235,7 @@ export default function AnalyticsView({ analysis, month, period, includeLoans }:
                     </div>
                     <div className="mt-1.5 flex items-center gap-3">
                       <div className="h-2 flex-1 rounded-full bg-stone-100 dark:bg-neutral-800 overflow-hidden">
-                        <div className="h-full rounded-full bg-[#0d9488] dark:bg-[#0f9f92] group-hover:opacity-80" style={{ width: `${maxCategory > 0 ? (item.amount / maxCategory) * 100 : 0}%` }} />
+                        <div className="h-full rounded-full bg-primary-600 dark:bg-primary-400 group-hover:opacity-80" style={{ width: `${maxCategory > 0 ? (item.amount / maxCategory) * 100 : 0}%` }} />
                       </div>
                       <span className="w-28 shrink-0 text-right">
                         {item.previous > 0 ? <ChangeBadge current={item.amount} previous={item.previous} label="" /> : <span className="text-xs text-stone-400">novo</span>}
@@ -282,7 +282,7 @@ export default function AnalyticsView({ analysis, month, period, includeLoans }:
                     <tbody>
                       {analysis.byMonth.map(item => (
                         <tr key={item.month}>
-                          <td className="capitalize">{formatMonthDisplay(parseStatementMonth(item.month))}</td>
+                          <td className="first-letter:uppercase">{formatMonthDisplay(parseStatementMonth(item.month))}</td>
                           <td className="text-right tabular-nums">{formatCurrency(item.card)}</td>
                           <td className="text-right tabular-nums">{formatCurrency(item.debit)}</td>
                           <td className="text-right tabular-nums font-medium">{formatCurrency(item.total)}</td>
@@ -312,7 +312,7 @@ export default function AnalyticsView({ analysis, month, period, includeLoans }:
                         >
                           {active && (
                             <div className="absolute bottom-full mb-2 z-10 w-44 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 p-2.5 text-xs shadow-soft-lg pointer-events-none">
-                              <p className="font-semibold capitalize mb-1">{formatMonthDisplay(parseStatementMonth(item.month))}</p>
+                              <p className="font-semibold first-letter:uppercase mb-1">{formatMonthDisplay(parseStatementMonth(item.month))}</p>
                               <p className="flex justify-between"><span>Cartão</span><span className="tabular-nums">{formatCurrency(item.card)}</span></p>
                               <p className="flex justify-between"><span>Débito</span><span className="tabular-nums">{formatCurrency(item.debit)}</span></p>
                               <p className="flex justify-between font-semibold mt-1 pt-1 border-t border-white/20 dark:border-stone-900/20"><span>Total</span><span className="tabular-nums">{formatCurrency(item.total)}</span></p>
@@ -358,7 +358,7 @@ export default function AnalyticsView({ analysis, month, period, includeLoans }:
                             <td key={item.month} className="!p-1 text-right">
                               <span
                                 className={`block rounded-md px-2 py-1.5 tabular-nums text-xs ${intensity > 0.55 ? 'text-white' : 'text-stone-700 dark:text-stone-200'}`}
-                                style={{ backgroundColor: value > 0 ? `rgba(13, 148, 136, ${0.08 + intensity * 0.82})` : 'transparent' }}
+                                style={{ backgroundColor: value > 0 ? `rgba(45, 132, 25, ${0.08 + intensity * 0.82})` : 'transparent' }}
                               >
                                 {value > 0 ? formatCurrency(value) : '—'}
                               </span>

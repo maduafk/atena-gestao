@@ -80,7 +80,7 @@ export default function ConfirmModal({
     >
       <div className="text-center">
         {icons[variant]}
-        <h3 className="mt-4 text-lg font-semibold text-stone-900 dark:text-stone-100">{title}</h3>
+        <h3 className="mt-4 font-display text-xl font-bold text-ink dark:text-stone-100">{title}</h3>
         <div className="mt-2 text-sm text-stone-500 dark:text-stone-400 whitespace-pre-line text-left sm:text-center">{message}</div>
       </div>
     </Modal>
