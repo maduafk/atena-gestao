@@ -63,7 +63,8 @@ export default function CardDetailPage() {
   const [borrowersSummary, setBorrowersSummary] = useState<{ borrowerName: string, totalOwed: string, loanCount: number }[]>([])
   const [borrowerNames, setBorrowerNames] = useState<string[]>([])
   const [loanModalOpen, setLoanModalOpen] = useState(false)
-  const [loanWarningOpen, setLoanWarningOpen] = useState(false)
+  const [loanFilter, setLoanFilter] = useState<'open' | 'paid' | 'all'>('open')
+  const visibleLoans = loans.filter(loan => loanFilter === 'all' || (loan.status === 'paid') === (loanFilter === 'paid'))
   const [loanPaymentModalOpen, setLoanPaymentModalOpen] = useState(false)
   const [selectedLoan, setSelectedLoan] = useState<LoanData | null>(null)
   const [deleteLoanModalOpen, setDeleteLoanModalOpen] = useState(false)
@@ -540,148 +541,113 @@ export default function CardDetailPage() {
         </div>
         ) : (
         /* Loans Tab */
-        <div className="space-y-6">
-          {/* Warning Banner */}
-          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl p-4">
-            <div className="flex gap-3">
-              <svg className="w-6 h-6 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              <div>
-                <h4 className="font-semibold text-amber-800 dark:text-amber-300">Atenção: Área de Empréstimos</h4>
-                <p className="text-sm text-amber-700 dark:text-amber-400/90 mt-1">
-                  Emprestar o cartão para outras pessoas é uma prática arriscada. Use esta área apenas para controle, 
-                  mas lembre-se que a responsabilidade da fatura é sempre sua.
+        <div className="space-y-5">
+          <Card padding={false}>
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 p-5">
+              <div className="max-w-2xl">
+                <p className="eyebrow">Empréstimos neste cartão</p>
+                <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
+                  Quando alguém usa o seu cartão, registre aqui: o valor entra na fatura nas parcelas que você escolher e aparece em{' '}
+                  <Link href="/people" className="font-medium text-ink dark:text-stone-100 underline decoration-primary-400 decoration-2 underline-offset-2">Cobranças</Link>{' '}
+                  para você cobrar.
+                </p>
+                <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
+                  Parcelas de faturas que já passaram contam como pagas. Se a pessoa não pagou alguma, marque &quot;não pagou&quot; em Cobranças.
                 </p>
               </div>
+              <Button onClick={() => { setSelectedBorrower(''); setFormError(null); setLoanModalOpen(true) }} className="shrink-0">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                Novo empréstimo
+              </Button>
             </div>
-          </div>
 
-          {/* Borrowers Summary */}
-          {borrowersSummary.length > 0 && (
-            <Card title="Resumo por Pessoa" subtitle="Valores em aberto">
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {borrowersSummary.length > 0 && (
+              <div className="flex flex-wrap gap-2 px-5 pb-5">
                 {borrowersSummary.map((borrower) => (
-                  <div key={borrower.borrowerName} className="bg-gray-50 dark:bg-neutral-900 rounded-lg p-4">
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300 flex items-center justify-center font-bold">
-                        {borrower.borrowerName.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="flex-1">
-                        <p className="font-medium text-stone-800 dark:text-white">{borrower.borrowerName}</p>
-                        <p className="text-xs text-stone-500 dark:text-stone-400">{borrower.loanCount} empréstimo(s)</p>
-                      </div>
-                      <button
-                        onClick={() => {
-                          setSelectedBorrower(borrower.borrowerName)
-                          setFormError(null)
-                          setLoanModalOpen(true)
-                        }}
-                        className="p-2 hover:bg-primary-100 dark:hover:bg-primary-900/50 rounded-lg transition-colors"
-                        title="Emprestar mais para esta pessoa"
-                      >
-                        <svg className="w-5 h-5 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                        </svg>
-                      </button>
-                    </div>
-                    <p className="text-lg font-bold text-orange-600 dark:text-orange-400">
-                      Deve: {formatCurrency(borrower.totalOwed)}
-                    </p>
+                  <div key={borrower.borrowerName} className="flex items-center gap-2.5 rounded-xl border border-black/[0.07] dark:border-white/[0.07] bg-stone-50/80 dark:bg-white/[0.02] pl-2 pr-1 py-1">
+                    <span className="h-7 w-7 rounded-full bg-primary-400/20 text-primary-800 dark:text-primary-300 flex items-center justify-center text-xs font-bold">
+                      {borrower.borrowerName.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="text-sm">
+                      <span className="font-medium text-stone-900 dark:text-stone-100">{borrower.borrowerName}</span>
+                      <span className="text-stone-500 dark:text-stone-400"> deve </span>
+                      <span className="font-semibold tabular-nums text-amber-600 dark:text-amber-400">{formatCurrency(borrower.totalOwed)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedBorrower(borrower.borrowerName); setFormError(null); setLoanModalOpen(true) }}
+                      className="h-7 w-7 rounded-lg flex items-center justify-center text-stone-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-ink dark:hover:text-white"
+                      title={`Novo empréstimo para ${borrower.borrowerName}`}
+                      aria-label={`Novo empréstimo para ${borrower.borrowerName}`}
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                    </button>
                   </div>
                 ))}
               </div>
-            </Card>
-          )}
+            )}
+          </Card>
 
-          {/* Add Loan Button */}
-          <div className="flex gap-3">
-            <Button onClick={() => setLoanWarningOpen(true)}>
-              <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-              Registrar Empréstimo
-            </Button>
-          </div>
-
-          {/* Loans List */}
-          <Card title="Empréstimos" subtitle={`${loans.length} registros`}>
-            {loans.length === 0 ? (
-              <div className="text-center py-8 text-stone-500 dark:text-stone-400">
-                Nenhum empréstimo registrado
+          <Card padding={false}>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3">
+              <div className="segmented" role="tablist" aria-label="Filtrar empréstimos">
+                {([['open', 'Em aberto'], ['paid', 'Quitados'], ['all', 'Todos']] as const).map(([value, label]) => (
+                  <button key={value} type="button" role="tab" aria-selected={loanFilter === value} onClick={() => setLoanFilter(value)}>
+                    {label} <span className="tabular-nums text-stone-400">{value === 'all' ? loans.length : loans.filter(loan => (loan.status === 'paid') === (value === 'paid')).length}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {visibleLoans.length === 0 ? (
+              <div className="text-center px-5 pb-8 pt-4 text-sm text-stone-500 dark:text-stone-400">
+                {loans.length === 0 ? 'Nenhum empréstimo neste cartão ainda.' : loanFilter === 'open' ? 'Ninguém está devendo nada neste cartão.' : 'Nada por aqui.'}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="table-clean">
-                  <thead>
-                    <tr className="border-b border-stone-100 dark:border-neutral-800">
-                      <th className="text-left py-2 font-medium text-stone-500">Pessoa</th>
-                      <th className="text-left py-2 font-medium text-stone-500">Descrição</th>
-                      <th className="text-right py-2 font-medium text-stone-500">Valor</th>
-                      <th className="text-right py-2 font-medium text-stone-500">Pago</th>
-                      <th className="text-right py-2 font-medium text-stone-500">Restante</th>
-                      <th className="text-center py-2 font-medium text-stone-500">Status</th>
-                      <th className="text-center py-2 font-medium text-stone-500"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {loans.map((loan) => (
-                      <tr key={loan.id} className="border-b border-stone-100 dark:border-neutral-800 group">
-                        <td className="py-2">
-                          <p className="font-medium text-stone-800 dark:text-stone-100">{loan.borrowerName}</p>
-                          <p className="text-xs text-stone-500">{formatDateDisplay(loan.loanDate)}</p>
-                        </td>
-                        <td className="py-2 text-stone-600 dark:text-stone-300">{loan.description}</td>
-                        <td className="py-2 text-right font-medium tabular-nums text-stone-800 dark:text-stone-100">{formatCurrency(loan.amount)}</td>
-                        <td className="py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{formatCurrency(loan.paidAmount)}</td>
-                        <td className="py-2 text-right tabular-nums text-amber-600 dark:text-amber-400 font-medium">{formatCurrency(loan.remainingAmount)}</td>
-                        <td className="py-2 text-center">
-                          <span className={`text-xs px-2 py-1 rounded-full ${
-                            loan.status === 'paid' 
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' 
-                              : loan.status === 'partial'
-                              ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                          }`}>
-                            {loan.status === 'paid' ? 'Quitado' : loan.status === 'partial' ? 'Parcial' : 'Pendente'}
-                          </span>
-                        </td>
-                        <td className="py-2 text-center">
-                          <div className="flex gap-1 justify-center">
-                            {loan.status !== 'paid' && (
-                              <button
-                                onClick={() => {
-                                  setSelectedLoan(loan)
-                                  setFormError(null)
-                                  setLoanPaymentModalOpen(true)
-                                }}
-                                className="p-1.5 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 rounded-md"
-                                title="Registrar pagamento"
-                              >
-                                <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                              </button>
-                            )}
-                            <button
-                              onClick={() => {
-                                setLoanToDelete(loan)
-                                setDeleteLoanModalOpen(true)
-                              }}
-                              className="p-1.5 hover:bg-rose-100 dark:hover:bg-rose-900/40 rounded-md"
-                              title="Excluir empréstimo"
-                            >
-                              <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="divide-y divide-black/[0.05] dark:divide-white/[0.06] border-t border-black/[0.05] dark:border-white/[0.06]">
+                {visibleLoans.map((loan) => (
+                  <li key={loan.id} className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-3.5">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="h-9 w-9 shrink-0 rounded-full bg-stone-100 dark:bg-white/[0.06] text-stone-700 dark:text-stone-200 flex items-center justify-center text-sm font-bold">
+                        {loan.borrowerName.charAt(0).toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm text-stone-900 dark:text-stone-100 truncate">
+                          <span className="font-semibold">{loan.borrowerName}</span>
+                          <span className="text-stone-500 dark:text-stone-400"> · {loan.description}</span>
+                        </p>
+                        <p className="text-xs text-stone-500 dark:text-stone-400">
+                          {formatDateDisplay(loan.loanDate)} · {formatCurrency(loan.amount)}
+                          {loan.installments > 1 && ` em ${loan.installments}x · ${loan.installmentsPassed} de ${loan.installments} parcelas já passaram`}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 sm:justify-end">
+                      {loan.status === 'paid' ? (
+                        <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Quitado</span>
+                      ) : (
+                        <div className="text-right">
+                          <p className="text-sm font-semibold tabular-nums text-amber-600 dark:text-amber-400">falta {formatCurrency(loan.remainingAmount)}</p>
+                          {Number(loan.paidAmount) > 0 && <p className="text-xs tabular-nums text-stone-500 dark:text-stone-400">já pagou {formatCurrency(loan.paidAmount)}</p>}
+                        </div>
+                      )}
+                      {loan.status !== 'paid' && (
+                        <Button size="sm" variant="secondary" onClick={() => { setSelectedLoan(loan); setFormError(null); setLoanPaymentModalOpen(true) }}>
+                          Recebi
+                        </Button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => { setLoanToDelete(loan); setDeleteLoanModalOpen(true) }}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                        title="Apagar empréstimo"
+                        aria-label={`Apagar empréstimo de ${loan.borrowerName}`}
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </Card>
         </div>
@@ -888,7 +854,7 @@ export default function CardDetailPage() {
           }}
           title="Excluir Compra"
           message={purchaseToDelete 
-            ? `Excluir a compra "${purchaseToDelete.description}"?\n\nIsso irá apagar todas as ${purchaseToDelete.totalInstallments} parcela(s) desta compra.`
+            ? `Excluir a compra "${purchaseToDelete.description}"?\n\nIsso irá apagar todas as ${purchaseToDelete.totalInstallments} parcela(s) desta compra.${purchaseToDelete.description.startsWith('[Empréstimo]') ? '\n\nÉ um empréstimo: ele também sai da lista de empréstimos e de Cobranças.' : ''}`
             : ''
           }
           confirmText="Excluir Compra"
@@ -983,21 +949,6 @@ export default function CardDetailPage() {
           loading={deleting}
         />
 
-        {/* Loan Warning Modal */}
-        <ConfirmModal
-          isOpen={loanWarningOpen}
-          onClose={() => setLoanWarningOpen(false)}
-          onConfirm={() => {
-            setLoanWarningOpen(false)
-            setFormError(null)
-            setLoanModalOpen(true)
-          }}
-          title="⚠️ Atenção: Riscos de Emprestar o Cartão"
-          message={`Emprestar seu cartão de crédito para outras pessoas pode ser arriscado:\n\n• A fatura continua sendo SUA responsabilidade\n• Se a pessoa não pagar, você terá que arcar com o valor\n• Pode afetar seu score de crédito\n• Difícil recuperar o dinheiro em caso de calote\n\nSó registre empréstimos para pessoas de confiança e mantenha controle rigoroso dos valores.`}
-          confirmText="Entendi, continuar"
-          variant="warning"
-        />
-
         {/* Loan Modal */}
         <Modal
           isOpen={loanModalOpen}
@@ -1005,7 +956,7 @@ export default function CardDetailPage() {
             setLoanModalOpen(false)
             setSelectedBorrower('')
           }}
-          title="Registrar Empréstimo"
+          title={selectedBorrower ? `Novo empréstimo para ${selectedBorrower}` : 'Novo empréstimo'}
           footer={
             <>
               <Button variant="secondary" onClick={() => {
@@ -1104,7 +1055,7 @@ export default function CardDetailPage() {
             </div>
 
             <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-sm text-blue-700 dark:text-blue-300">
-              💡 Este valor será adicionado à fatura do cartão
+              O valor entra na fatura deste cartão, dividido nas parcelas escolhidas, e aparece em Cobranças para essa pessoa.
             </div>
 
             {formError && (
@@ -1122,7 +1073,7 @@ export default function CardDetailPage() {
             setLoanPaymentModalOpen(false)
             setSelectedLoan(null)
           }}
-          title="Registrar Pagamento do Empréstimo"
+          title="Recebi um pagamento"
           footer={
             <>
               <Button variant="secondary" onClick={() => {
@@ -1143,7 +1094,7 @@ export default function CardDetailPage() {
                 <p className="text-sm text-stone-500">Empréstimo para <strong>{selectedLoan.borrowerName}</strong></p>
                 <p className="text-sm text-stone-500 mt-1">{selectedLoan.description}</p>
                 <div className="flex justify-between mt-2">
-                  <span className="text-sm">Valor restante:</span>
+                  <span className="text-sm">Falta pagar:</span>
                   <span className="font-bold text-amber-600 dark:text-amber-400">{formatCurrency(selectedLoan.remainingAmount)}</span>
                 </div>
               </div>
@@ -1155,7 +1106,7 @@ export default function CardDetailPage() {
               type="number"
               step="0.01"
               min="0.01"
-              label="Valor Recebido"
+              label="Quanto recebeu (já vem com tudo o que falta)"
               placeholder="0.00"
               defaultValue={selectedLoan?.remainingAmount || ''}
               required
@@ -1190,12 +1141,12 @@ export default function CardDetailPage() {
               setDeleting(false)
             }
           }}
-          title="Excluir Empréstimo"
-          message={loanToDelete 
-            ? `Excluir o empréstimo de "${loanToDelete.borrowerName}" (${loanToDelete.description})?\n\nValor: ${formatCurrency(loanToDelete.amount)}`
+          title="Apagar empréstimo"
+          message={loanToDelete
+            ? `Apagar o empréstimo de ${loanToDelete.borrowerName} (${loanToDelete.description}, ${formatCurrency(loanToDelete.amount)})?\n\nAs parcelas dele também saem da fatura do cartão. Use só se foi lançado errado: se a pessoa terminou de pagar, ele já fica como Quitado.`
             : ''
           }
-          confirmText="Excluir"
+          confirmText="Apagar"
           variant="danger"
           loading={deleting}
         />

@@ -7,6 +7,7 @@ import { generateRecurringForMonth } from '@/lib/actions/recurring'
 import { formatCurrency, parseStatementMonth, getClosingDate, getDueDate, formatStatementMonth, getCurrentStatementMonthForCard } from '@/lib/utils'
 import DecimalJS from 'decimal.js'
 import { runBalance, MonthFlow, BalanceResult } from '@/lib/month-balance'
+import { getLoanBalances } from '@/lib/loan-balance'
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   pix: 'Pix', boleto: 'boleto', debito: 'débito', other: 'outro', auto: 'automático', 'auto-confirmed': 'automático',
@@ -237,15 +238,17 @@ export async function getDashboardData(statementMonth: string): Promise<Dashboar
   let totalLoansThisMonth = new DecimalJS(0)
 
   if (loansEnabled) {
-    const allLoans = await prisma.cardLoan.findMany({
-      where: {
-        userId: session.userId,
-        status: { not: 'paid' },
-      },
+    const everyLoan = await prisma.cardLoan.findMany({
+      where: { userId: session.userId },
       include: {
         card: { select: { id: true, name: true } },
       },
     })
+    // Parcelas de faturas que já passaram (sem "não pago") contam como pagas.
+    const loanBalances = await getLoanBalances(session.userId, everyLoan)
+    const allLoans = everyLoan
+      .filter(loan => loanBalances.get(loan.id)!.status !== 'paid')
+      .map(loan => ({ ...loan, paidAmount: loanBalances.get(loan.id)!.paid }))
 
     // Get loan-related installments for this month
     // First, get all purchases that are loans (description starts with [Empréstimo])

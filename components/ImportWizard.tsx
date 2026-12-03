@@ -69,6 +69,7 @@ interface PreviewRow extends ParsedRow {
   category: string
   duplicate: boolean
   billPayment: boolean
+  adjust: { installmentId: string; from: string; to: string } | null
 }
 
 const FORMAT_LABEL: Record<ParseResult['format'], string> = {
@@ -96,7 +97,7 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
   const [rows, setRows] = useState<PreviewRow[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState<{ created: number } | null>(null)
+  const [done, setDone] = useState<{ created: number; adjusted: number } | null>(null)
   const [filter, setFilter] = useState<'all' | 'selected' | 'duplicates'>('all')
 
   const destination: ImportDestination = target === 'card'
@@ -129,6 +130,7 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
         ...row,
         category,
         duplicate: Boolean(check?.duplicate),
+        adjust: check?.adjust ?? null,
         billPayment,
         selected: allowed && !check?.duplicate && !billPayment,
       }
@@ -202,6 +204,9 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
 
   const canSelect = (row: PreviewRow) => target === 'account' || row.direction === 'out'
   const chosen = rows.filter(row => row.selected && canSelect(row))
+  // Parcelas que já existem com centavos diferentes do banco: corrigidas junto, sem duplicar.
+  const adjustments = rows.filter(row => row.adjust).map(row => ({ installmentId: row.adjust!.installmentId, amount: row.adjust!.to }))
+  const canSubmit = chosen.length > 0 || adjustments.length > 0
   const chosenOut = chosen.filter(row => row.direction === 'out').reduce((sum, row) => sum + Number(row.amount), 0)
   const chosenIn = chosen.filter(row => row.direction === 'in').reduce((sum, row) => sum + Number(row.amount), 0)
   const futureInstallments = chosen.reduce((sum, row) => sum + (row.installment ? row.installment.total - row.installment.current : 0), 0)
@@ -212,7 +217,7 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
     .filter(({ row }) => filter === 'all' || (filter === 'selected' ? row.selected : row.duplicate)), [rows, filter])
 
   const submit = async () => {
-    if (chosen.length === 0) return
+    if (!canSubmit) return
     setBusy(true)
     setError(null)
     try {
@@ -225,7 +230,7 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
         installment: row.installment,
         externalId: row.externalId,
         category: row.category,
-      })))
+      })), adjustments)
       setDone(result)
       setRows([])
     } catch (err) {
@@ -243,6 +248,7 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
             <svg className="h-6 w-6 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
           </div>
           <p className="text-lg font-semibold text-stone-900 dark:text-stone-100">{done.created} lançamento(s) importado(s)</p>
+          {done.adjusted > 0 && <p className="text-sm text-stone-500 dark:text-stone-400">{done.adjusted} parcela(s) com os centavos corrigidos</p>}
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             {target === 'card' && selectedCard ? (
               <Link href={`/cards/${selectedCard.id}?month=${statementMonth}`}><Button>Ver fatura do {selectedCard.name}</Button></Link>
@@ -413,6 +419,11 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
                             </span>
                           )}
                           {row.duplicate && <span className="chip bg-stone-200 text-stone-600 dark:bg-neutral-800 dark:text-stone-400">Já existe</span>}
+                          {row.adjust && (
+                            <span className="chip bg-primary-400/20 text-primary-800 dark:text-primary-300" title="O banco dividiu a compra com sobra de centavos nesta parcela. Ao importar, a parcela fica com o valor do arquivo.">
+                              Corrige centavos: {formatCurrency(row.adjust.from)} → {formatCurrency(row.adjust.to)}
+                            </span>
+                          )}
                           {row.billPayment && <span className="chip bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Pagamento de fatura: registre no cartão</span>}
                           {target === 'card' && row.direction === 'in' && <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Pagamento/estorno (não entra na fatura)</span>}
                           {target === 'account' && row.direction === 'in' && <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Receita</span>}
@@ -445,6 +456,7 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
           <div className="sticky bottom-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-t border-stone-100 dark:border-neutral-800 bg-white dark:bg-neutral-900">
             <p className="text-sm text-stone-600 dark:text-stone-300">
               <strong>{chosen.length}</strong> marcados ·{' '}
+              {adjustments.length > 0 && <span>{adjustments.length} parcela(s) com centavos corrigidos · </span>}
               <span className="tabular-nums">saídas {formatCurrency(chosenOut)}</span>
               {chosenIn > 0 && <span className="tabular-nums"> · entradas {formatCurrency(chosenIn)}</span>}
               {target === 'card' && futureInstallments > 0 && (
@@ -453,8 +465,9 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
                 </span>
               )}
             </p>
-            <Button onClick={submit} loading={busy} disabled={chosen.length === 0}>
-              Importar {chosen.length} lançamento(s)
+            <Button onClick={submit} loading={busy} disabled={!canSubmit}>
+              {chosen.length > 0 ? `Importar ${chosen.length} lançamento(s)` : 'Corrigir centavos'}
+              {chosen.length > 0 && adjustments.length > 0 && ` e corrigir ${adjustments.length}`}
             </Button>
           </div>
         </Card>

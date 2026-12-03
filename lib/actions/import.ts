@@ -27,6 +27,14 @@ export interface ImportRowInput {
 export interface ImportCheck {
   duplicate: boolean
   historyCategory: string | null
+  // Parcela que já existe com alguns centavos de diferença (o banco divide a compra com sobra
+  // de centavos numa das parcelas): o valor do arquivo é o certo e corrige a parcela.
+  adjust: { installmentId: string; from: string; to: string } | null
+}
+
+export interface InstallmentAdjustment {
+  installmentId: string
+  amount: string
 }
 
 const MAX_ROWS = 1000
@@ -96,22 +104,44 @@ export async function checkImport(destination: ImportDestination, rows: ImportRo
       prisma.cardPurchase.findMany({ where: { userId, cardId: card.id, externalId: { in: externalIds } }, select: { externalId: true } }),
       prisma.cardInstallment.findMany({
         where: { userId, cardId: card.id, statementMonth: { gte: addMonths(monthDate, -1), lte: addMonths(monthDate, 1) } },
-        include: { purchase: { select: { description: true, installments: true } } },
+        include: { purchase: { select: { description: true, installments: true, purchaseDate: true } } },
       }),
     ])
     const knownExternal = new Set(byExternal.map(item => item.externalId))
+    const used = new Set<string>()
 
     return rows.map(row => {
       const rowKey = descriptionKey(row.baseDescription)
-      const duplicate = knownExternal.has(row.externalId) || nearby.some(inst => {
-        if (descriptionKey(inst.purchase.description) !== rowKey) return false
-        if (!new DecimalJS(inst.amount.toString()).equals(row.amount)) return false
-        if (row.installment) {
-          return inst.purchase.installments === row.installment.total && inst.installmentNumber === row.installment.current
-        }
-        return inst.purchase.installments === 1
-      })
-      return { duplicate, historyCategory: history.get(rowKey) || null }
+      const historyCategory = history.get(rowKey) || null
+      const rowAmount = new DecimalJS(row.amount)
+      const candidates = nearby.filter(inst => !used.has(inst.id) && descriptionKey(inst.purchase.description) === rowKey)
+
+      let match: (typeof nearby)[number] | undefined
+      if (row.installment) {
+        const { current, total } = row.installment
+        // Mesma compra parcelada: mesma parcela; o valor pode variar uns centavos (sobra da divisão).
+        const tolerance = new DecimalJS(total).times('0.01')
+        match = candidates.find(inst =>
+          inst.purchase.installments === total &&
+          inst.installmentNumber === current &&
+          new DecimalJS(inst.amount.toString()).minus(rowAmount).abs().lessThanOrEqualTo(tolerance)
+        )
+      } else {
+        // Compra à vista: precisa ser o mesmo dia. Sem isso, assinatura com o mesmo valor todo mês
+        // (Spotify, Netflix...) era confundida com a do mês anterior e ficava de fora da fatura.
+        match = candidates.find(inst =>
+          inst.purchase.installments === 1 &&
+          dayKey(inst.purchase.purchaseDate) === row.date &&
+          new DecimalJS(inst.amount.toString()).equals(rowAmount)
+        )
+      }
+      if (match) used.add(match.id)
+
+      const duplicate = knownExternal.has(row.externalId) || Boolean(match)
+      const adjust = match && !new DecimalJS(match.amount.toString()).equals(rowAmount)
+        ? { installmentId: match.id, from: match.amount.toString(), to: rowAmount.toFixed(2) }
+        : null
+      return { duplicate, historyCategory, adjust }
     })
   }
 
@@ -140,15 +170,17 @@ export async function checkImport(destination: ImportDestination, rows: ImportRo
         new DecimalJS(item.amount.toString()).equals(row.amount) &&
         descriptionKey(item.description) === rowKey)
     )
-    return { duplicate, historyCategory: row.direction === 'out' ? history.get(rowKey) || null : null }
+    return { duplicate, historyCategory: row.direction === 'out' ? history.get(rowKey) || null : null, adjust: null }
   })
 }
 
-export async function importRows(destination: ImportDestination, rows: ImportRowInput[]) {
+export async function importRows(destination: ImportDestination, rows: ImportRowInput[], adjustments: InstallmentAdjustment[] = []) {
   const session = await verifySession()
   if (!session) throw new Error('Não autorizado')
   const userId = session.userId
-  validateRows(rows)
+  if (rows.length > 0) validateRows(rows)
+  if (rows.length === 0 && adjustments.length === 0) throw new Error('Nenhuma linha para importar')
+  if (adjustments.length > MAX_ROWS) throw new Error('Correções demais de uma vez')
 
   const clean = rows.map(row => ({
     ...row,
@@ -159,6 +191,7 @@ export async function importRows(destination: ImportDestination, rows: ImportRow
   }))
 
   let created = 0
+  let adjusted = 0
 
   if (destination.kind === 'card') {
     if (!validateUUID(destination.cardId).valid) throw new Error('Cartão inválido')
@@ -171,6 +204,21 @@ export async function importRows(destination: ImportDestination, rows: ImportRow
     const outgoing = clean.filter(row => row.direction === 'out')
 
     await prisma.$transaction(async tx => {
+      // Centavos: a parcela passa a ter o valor que veio no arquivo do banco, e o total da compra acompanha.
+      for (const adjustment of adjustments) {
+        if (!validateUUID(adjustment.installmentId).valid) continue
+        const amount = new DecimalJS(adjustment.amount)
+        if (!amount.isFinite() || amount.lessThanOrEqualTo(0)) continue
+        const installment = await tx.cardInstallment.findFirst({ where: { id: adjustment.installmentId, userId, cardId: card.id } })
+        if (!installment) continue
+        const difference = amount.minus(installment.amount.toString()).abs()
+        if (difference.greaterThan(new DecimalJS('0.48'))) continue // só ajuste de centavos
+        await tx.cardInstallment.update({ where: { id: installment.id }, data: { amount: new Decimal(amount.toFixed(2)) } })
+        const sum = await tx.cardInstallment.aggregate({ where: { purchaseId: installment.purchaseId }, _sum: { amount: true } })
+        await tx.cardPurchase.update({ where: { id: installment.purchaseId }, data: { amountTotal: sum._sum.amount ?? new Decimal(0) } })
+        adjusted++
+      }
+
       for (const row of outgoing) {
         const total = row.installment?.total ?? 1
         const current = row.installment?.current ?? 1
@@ -248,5 +296,5 @@ export async function importRows(destination: ImportDestination, rows: ImportRow
 
   revalidatePath('/')
   revalidatePath('/analytics')
-  return { created }
+  return { created, adjusted }
 }

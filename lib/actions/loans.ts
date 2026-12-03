@@ -5,6 +5,7 @@ import { verifySession } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { Decimal } from '@prisma/client/runtime/library'
 import DecimalJS from 'decimal.js'
+import { getLoanBalances, matchLoanPurchases } from '@/lib/loan-balance'
 import { getStatementMonthForPurchase, splitIntoInstallments, addMonths, parseLocalDate } from '@/lib/utils'
 import {
   sanitizeString,
@@ -27,6 +28,8 @@ export interface LoanData {
   paidAt: Date | null
   status: 'pending' | 'partial' | 'paid'
   remainingAmount: string
+  installments: number // parcelas na fatura
+  installmentsPassed: number // parcelas de faturas que já passaram
   createdAt: Date
 }
 
@@ -158,35 +161,32 @@ export async function getLoansForCard(cardId: string): Promise<LoanData[]> {
   if (!session) throw new Error('Não autorizado')
 
   const loans = await prisma.cardLoan.findMany({
-    where: {
-      cardId,
-      userId: session.userId,
-    },
-    orderBy: [
-      { status: 'asc' }, // pending first
-      { loanDate: 'desc' },
-    ],
+    where: { cardId, userId: session.userId },
+    orderBy: { loanDate: 'desc' },
   })
+  const balances = await getLoanBalances(session.userId, loans)
+  const order = { pending: 0, partial: 1, paid: 2 }
 
-  return loans.map(loan => {
-    const amount = new DecimalJS(loan.amount.toString())
-    const paidAmount = new DecimalJS(loan.paidAmount.toString())
-    const remainingAmount = amount.minus(paidAmount)
-    
-    return {
-      id: loan.id,
-      cardId: loan.cardId,
-      borrowerName: loan.borrowerName,
-      description: loan.description,
-      amount: loan.amount.toString(),
-      loanDate: loan.loanDate,
-      paidAmount: loan.paidAmount.toString(),
-      paidAt: loan.paidAt,
-      status: loan.status as 'pending' | 'partial' | 'paid',
-      remainingAmount: remainingAmount.toString(),
-      createdAt: loan.createdAt,
-    }
-  })
+  return loans
+    .map(loan => {
+      const balance = balances.get(loan.id)!
+      return {
+        id: loan.id,
+        cardId: loan.cardId,
+        borrowerName: loan.borrowerName,
+        description: loan.description,
+        amount: loan.amount.toString(),
+        loanDate: loan.loanDate,
+        paidAmount: balance.paid.toFixed(2),
+        paidAt: loan.paidAt,
+        status: balance.status,
+        remainingAmount: balance.remaining.toFixed(2),
+        installments: balance.installments,
+        installmentsPassed: balance.installmentsPassed,
+        createdAt: loan.createdAt,
+      }
+    })
+    .sort((a, b) => order[a.status] - order[b.status])
 }
 
 // Get unique borrower names for autocomplete - from ALL user's cards
@@ -222,23 +222,22 @@ export async function getLoansSummaryByBorrower(cardId: string) {
   if (!session) throw new Error('Não autorizado')
 
   const loans = await prisma.cardLoan.findMany({
-    where: {
-      cardId,
-      userId: session.userId,
-      status: { not: 'paid' },
-    },
+    where: { cardId, userId: session.userId },
   })
+  const balances = await getLoanBalances(session.userId, loans)
 
-  // Group by borrower
+  // Group by borrower (só o que ainda está em aberto)
   const byBorrower: Record<string, { total: DecimalJS, paid: DecimalJS, count: number }> = {}
-  
+
   for (const loan of loans) {
+    const balance = balances.get(loan.id)!
+    if (balance.status === 'paid') continue
     const name = loan.borrowerName
     if (!byBorrower[name]) {
       byBorrower[name] = { total: new DecimalJS(0), paid: new DecimalJS(0), count: 0 }
     }
     byBorrower[name].total = byBorrower[name].total.plus(loan.amount.toString())
-    byBorrower[name].paid = byBorrower[name].paid.plus(loan.paidAmount.toString())
+    byBorrower[name].paid = byBorrower[name].paid.plus(balance.paid)
     byBorrower[name].count++
   }
 
@@ -267,16 +266,18 @@ export async function registerLoanPayment(data: RegisterLoanPaymentInput) {
   if (!loan) throw new Error('Empréstimo não encontrado')
 
   const paymentAmount = new DecimalJS(data.amount)
-  const currentPaid = new DecimalJS(loan.paidAmount.toString())
   const totalAmount = new DecimalJS(loan.amount.toString())
-  const remaining = totalAmount.minus(currentPaid)
+  // O que já passou nas faturas conta como pago; o pagamento novo soma em cima disso.
+  const balance = (await getLoanBalances(session.userId, [loan])).get(loan.id)!
+  const currentPaid = balance.paid
+  const remaining = balance.remaining
 
   if (paymentAmount.lessThanOrEqualTo(0)) {
     throw new Error('Valor deve ser maior que zero')
   }
 
   if (paymentAmount.greaterThan(remaining)) {
-    throw new Error(`Valor excede o restante (R$ ${remaining.toFixed(2).replace('.', ',')})`)
+    throw new Error(`Valor maior que o que falta (R$ ${remaining.toFixed(2).replace('.', ',')})`)
   }
 
   const newPaidAmount = currentPaid.plus(paymentAmount)
@@ -292,6 +293,8 @@ export async function registerLoanPayment(data: RegisterLoanPaymentInput) {
   })
 
   revalidatePath(`/cards/${loan.cardId}`)
+  revalidatePath('/people')
+  revalidatePath('/')
 }
 
 export async function deleteLoan(loanId: string) {
@@ -304,7 +307,20 @@ export async function deleteLoan(loanId: string) {
 
   if (!loan) throw new Error('Empréstimo não encontrado')
 
-  await prisma.cardLoan.delete({ where: { id: loanId } })
+  // Apaga o empréstimo e também a compra dele no cartão (com as parcelas), para não ficar na fatura.
+  await prisma.$transaction(async tx => {
+    const purchaseId = (await matchLoanPurchases(tx, session.userId, [loan])).get(loan.id)
+    if (purchaseId) {
+      const installments = await tx.cardInstallment.findMany({ where: { purchaseId }, select: { id: true } })
+      await tx.unpaidCharge.deleteMany({
+        where: { userId: session.userId, sourceType: 'loan_installment', sourceId: { in: installments.map(item => item.id) } },
+      })
+      await tx.cardPurchase.delete({ where: { id: purchaseId } })
+    }
+    await tx.cardLoan.delete({ where: { id: loanId } })
+  })
 
   revalidatePath(`/cards/${loan.cardId}`)
+  revalidatePath('/people')
+  revalidatePath('/')
 }

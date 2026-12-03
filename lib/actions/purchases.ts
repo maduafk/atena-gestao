@@ -22,6 +22,7 @@ import {
   secureLog
 } from '@/lib/security'
 import DecimalJS from 'decimal.js'
+import { matchLoanPurchases } from '@/lib/loan-balance'
 
 export interface PurchaseData {
   id: string
@@ -352,8 +353,25 @@ export async function deletePurchase(purchaseId: string) {
 
   if (!purchase) throw new Error('Compra não encontrada')
 
-  await prisma.cardPurchase.delete({ where: { id: purchaseId } })
+  await prisma.$transaction(async tx => {
+    // Compra de empréstimo: o empréstimo da pessoa sai junto (senão ela continuaria devendo).
+    const loanText = parseLoanText(purchase.description)
+    if (loanText) {
+      const candidates = await tx.cardLoan.findMany({
+        where: { userId: session.userId, cardId: purchase.cardId, borrowerName: loanText.personName },
+      })
+      const matches = await matchLoanPurchases(tx, session.userId, candidates)
+      const loanId = Array.from(matches.entries()).find(([, matchedPurchase]) => matchedPurchase === purchase.id)?.[0]
+      if (loanId) await tx.cardLoan.delete({ where: { id: loanId } })
+      const installments = await tx.cardInstallment.findMany({ where: { purchaseId }, select: { id: true } })
+      await tx.unpaidCharge.deleteMany({
+        where: { userId: session.userId, sourceType: 'loan_installment', sourceId: { in: installments.map(item => item.id) } },
+      })
+    }
+    await tx.cardPurchase.delete({ where: { id: purchaseId } })
+  })
 
   revalidatePath(`/cards/${purchase.cardId}`)
+  revalidatePath('/people')
   revalidatePath('/')
 }

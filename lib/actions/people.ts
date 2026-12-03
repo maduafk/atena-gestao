@@ -8,6 +8,7 @@ import DecimalJS from 'decimal.js'
 import { getMonthCharges, MonthCharge } from '@/lib/actions/charges'
 import { addMonths, getClosingDate, parseLocalDate, parseStatementMonth } from '@/lib/utils'
 import { buildWeeklyPlan, WeeklyPlan } from '@/lib/weekly'
+import { getLoanBalances } from '@/lib/loan-balance'
 import { sanitizeDescription } from '@/lib/security'
 
 export interface PersonPaymentData {
@@ -58,7 +59,7 @@ export async function getPeopleOverview(statementMonth: string): Promise<PersonO
   const userId = session.userId
   const monthDate = parseStatementMonth(statementMonth)
 
-  const [charges, plans, payments, cards, loans, receivables] = await Promise.all([
+  const [charges, plans, payments, cards, allLoans, receivables] = await Promise.all([
     getMonthCharges(statementMonth),
     prisma.personPaymentPlan.findMany({ where: { userId } }),
     prisma.personPayment.findMany({
@@ -66,9 +67,13 @@ export async function getPeopleOverview(statementMonth: string): Promise<PersonO
       orderBy: { paymentDate: 'asc' },
     }),
     prisma.card.findMany({ where: { userId }, select: { name: true, closingDay: true }, orderBy: { createdAt: 'asc' } }),
-    prisma.cardLoan.findMany({ where: { userId, status: { not: 'paid' } } }),
+    prisma.cardLoan.findMany({ where: { userId } }),
     prisma.receivable.findMany({ where: { userId, status: { not: 'paid' } } }),
   ])
+
+  // Parcelas de faturas que já passaram (sem "não pago") contam como pagas.
+  const balances = await getLoanBalances(userId, allLoans)
+  const loans = allLoans.filter(loan => balances.get(loan.id)?.status !== 'paid')
 
   const people = new Map<string, string>() // chave → nome como exibido
   const remember = (name: string) => {
@@ -107,7 +112,7 @@ export async function getPeopleOverview(statementMonth: string): Promise<PersonO
       const personLoans = loans.filter(loan => key(loan.borrowerName) === personKey)
       const personReceivables = receivables.filter(item => key(item.personName) === personKey)
       const totalOwed = [
-        ...personLoans.map(loan => new DecimalJS(loan.amount.toString()).minus(loan.paidAmount.toString())),
+        ...personLoans.map(loan => balances.get(loan.id)!.remaining),
         ...personReceivables.map(item => new DecimalJS(item.amountTotal.toString()).minus(item.paidAmount.toString())),
       ].reduce((sum, value) => sum.plus(value), new DecimalJS(0))
 
@@ -159,12 +164,14 @@ export async function archivePerson(input: { personName: string }) {
   if (personName.length < 2) throw new Error('Nome inválido')
 
   const [loans, receivables, plans] = await Promise.all([
-    prisma.cardLoan.findMany({ where: { userId, status: { not: 'paid' } } }),
+    prisma.cardLoan.findMany({ where: { userId } }),
     prisma.receivable.findMany({ where: { userId, status: { not: 'paid' } } }),
     prisma.personPaymentPlan.findMany({ where: { userId } }),
   ])
+  const personLoans = loans.filter(loan => key(loan.borrowerName) === key(personName))
+  const balances = await getLoanBalances(userId, personLoans)
   const owed = [
-    ...loans.filter(loan => key(loan.borrowerName) === key(personName)).map(loan => new DecimalJS(loan.amount.toString()).minus(loan.paidAmount.toString())),
+    ...personLoans.map(loan => balances.get(loan.id)!.remaining),
     ...receivables.filter(item => key(item.personName) === key(personName)).map(item => new DecimalJS(item.amountTotal.toString()).minus(item.paidAmount.toString())),
   ].reduce((sum, value) => sum.plus(value), new DecimalJS(0))
   if (owed.greaterThan(0.009)) throw new Error('Essa pessoa ainda deve algo. Quite antes de tirar da lista.')
