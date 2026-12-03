@@ -84,7 +84,8 @@ export async function createCard(data: CreateCardInput) {
   })
 
   revalidatePath('/cards')
-  return card
+  // Só dados simples voltam para a tela (o Decimal do limite vira texto).
+  return { id: card.id, name: card.name, creditLimit: card.creditLimit.toString(), closingDay: card.closingDay, dueDay: card.dueDay, color: card.color || '#1a1a1a' }
 }
 
 export async function updateCard(id: string, data: CreateCardInput) {

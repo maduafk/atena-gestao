@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { OnboardingStatus } from '@/lib/actions/onboarding'
+import { openTutorial } from '@/components/Tutorial'
 
 const STORAGE_KEY = 'atena-onboarding-hidden'
 
@@ -14,7 +15,7 @@ export default function OnboardingChecklist({ status }: { status: OnboardingStat
   }, [])
 
   const steps = [
-    { done: status.hasCard, href: '/cards', title: 'Cadastre seus cartões', text: 'Com o dia de fechamento e vencimento de cada um.' },
+    { done: status.hasCard, href: '/cards?novo=1', title: 'Cadastre seus cartões', text: 'Com o dia de fechamento e vencimento de cada um.' },
     { done: status.importedBill, href: '/import', title: 'Importe a fatura de cada cartão', text: 'O CSV do app do banco. Compras parceladas já ficam lançadas nos próximos meses.' },
     { done: status.importedAccount, href: '/import', title: 'Importe o extrato da conta', text: 'Saídas viram débito e entradas viram receita.' },
     { done: status.hasSubscription, href: '/subscriptions', title: 'Cadastre suas assinaturas', text: 'Netflix, Spotify, academia… entram sozinhas todo mês.' },
@@ -31,13 +32,18 @@ export default function OnboardingChecklist({ status }: { status: OnboardingStat
           <p className="mt-0.5 font-display text-xl font-semibold tracking-[-0.02em] text-ink dark:text-stone-50">Comece com tudo anotado</p>
           <p className="text-sm text-stone-600 dark:text-stone-300">Em vez de digitar compra por compra, traga os arquivos do banco.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => { localStorage.setItem(STORAGE_KEY, '1'); setHidden(true) }}
-          className="text-xs font-medium text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 whitespace-nowrap"
-        >
-          Esconder
-        </button>
+        <div className="flex items-center gap-3 shrink-0">
+          <button type="button" onClick={openTutorial} className="text-xs font-semibold text-primary-700 dark:text-primary-400 hover:underline whitespace-nowrap">
+            Ver o tutorial
+          </button>
+          <button
+            type="button"
+            onClick={() => { localStorage.setItem(STORAGE_KEY, '1'); setHidden(true) }}
+            className="text-xs font-medium text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 whitespace-nowrap"
+          >
+            Esconder
+          </button>
+        </div>
       </div>
       <ol className="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
         {steps.map((step, index) => (

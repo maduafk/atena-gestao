@@ -17,9 +17,11 @@ import { formatCurrency } from '@/lib/utils'
 interface RecurringPanelProps {
   kind: 'debit' | 'income'
   categories: readonly string[]
+  title?: string
+  subtitle?: string
 }
 
-export default function RecurringPanel({ kind, categories }: RecurringPanelProps) {
+export default function RecurringPanel({ kind, categories, title = 'Recorrentes', subtitle = 'Entram sozinhos quando o mês abre' }: RecurringPanelProps) {
   const router = useRouter()
   const [rows, setRows] = useState<RecurringData[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -72,7 +74,7 @@ export default function RecurringPanel({ kind, categories }: RecurringPanelProps
   }
 
   return (
-    <Card className="mt-6" title="Recorrentes" subtitle="Entram sozinhos quando o mês abre">
+    <Card title={title} subtitle={subtitle}>
       <form onSubmit={submit} className="grid sm:grid-cols-5 gap-3 mb-4">
         <Input name="description" label="Descrição" required />
         <Input name="amount" label="Valor" type="number" step="0.01" min="0.01" required />

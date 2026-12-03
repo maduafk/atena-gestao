@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import MonthSelector from '@/components/MonthSelector'
 import PageHeader from '@/components/PageHeader'
+import SectionTabs from '@/components/SectionTabs'
 import PeopleBoard from '@/components/PeopleBoard'
 import { getArchivedPeople, getPeopleOverview } from '@/lib/actions/people'
 import { getRecommendedStatementMonth } from '@/lib/actions/dashboard'
@@ -25,9 +25,10 @@ export default async function PeoplePage({ searchParams }: PeoplePageProps) {
     <div className="min-h-screen">
       <Navbar isAdmin={session?.isAdmin} />
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+        <SectionTabs section="people" current="/people" month={month} />
         <PageHeader
           title="Cobranças"
-          subtitle={<>Quem usou seu cartão ou te deve, quanto cobrar no mês e o plano semanal. <Link href="/receivables" className="text-primary-600 dark:text-primary-400 font-medium">Gerenciar a receber →</Link></>}
+          subtitle={<>Quem usou seu cartão ou te deve, quanto cobrar no mês e o plano semanal.</>}
           actions={
             <Suspense fallback={<div className="h-11 w-56 rounded-2xl bg-stone-200 dark:bg-neutral-800 animate-pulse" />}>
               <MonthSelector currentMonth={month} />

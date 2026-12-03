@@ -5,10 +5,9 @@ import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
-import Input from '@/components/ui/Input'
-import Modal from '@/components/ui/Modal'
 import ConfirmModal from '@/components/ui/ConfirmModal'
-import { CardData, getCards, createCard, updateCard, deleteCard } from '@/lib/actions/cards'
+import CardFormModal from '@/components/CardFormModal'
+import { CardData, getCards, deleteCard } from '@/lib/actions/cards'
 import { formatCurrency } from '@/lib/utils'
 import Link from 'next/link'
 import { getCurrentSession } from '@/lib/actions/auth'
@@ -20,8 +19,6 @@ export default function CardsPage() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingCard, setEditingCard] = useState<CardData | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
 
   // Delete confirmation state
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -42,47 +39,21 @@ export default function CardsPage() {
   useEffect(() => {
     loadCards()
     getCurrentSession().then(session => setIsAdmin(session?.isAdmin ?? false))
+    // Vindo do tutorial ou do início: já abre o cadastro.
+    if (new URLSearchParams(window.location.search).get('novo') === '1') {
+      setModalOpen(true)
+      router.replace('/cards')
+    }
   }, [])
 
   const handleOpenModal = (card?: CardData) => {
     setEditingCard(card || null)
-    setFormError(null)
     setModalOpen(true)
   }
 
   const handleCloseModal = () => {
     setModalOpen(false)
     setEditingCard(null)
-    setFormError(null)
-  }
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    setFormError(null)
-    setSubmitting(true)
-
-    const formData = new FormData(e.currentTarget)
-    const data = {
-      name: formData.get('name') as string,
-      creditLimit: formData.get('creditLimit') as string,
-      closingDay: parseInt(formData.get('closingDay') as string),
-      dueDay: parseInt(formData.get('dueDay') as string),
-      color: formData.get('color') as string || '#1a1a1a',
-    }
-
-    try {
-      if (editingCard) {
-        await updateCard(editingCard.id, data)
-      } else {
-        await createCard(data)
-      }
-      handleCloseModal()
-      loadCards()
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Erro ao salvar cartão')
-    } finally {
-      setSubmitting(false)
-    }
   }
 
   const handleDelete = async (card: CardData) => {
@@ -104,25 +75,6 @@ export default function CardsPage() {
       setDeleting(false)
     }
   }
-
-  // Cores disponíveis para os cartões
-  const cardColors = [
-    { value: '#1a1a1a', label: 'Preto' },
-    { value: '#3d8585', label: 'Verde Água' },
-    { value: '#6366f1', label: 'Roxo' },
-    { value: '#ec4899', label: 'Rosa' },
-    { value: '#f59e0b', label: 'Laranja' },
-    { value: '#10b981', label: 'Verde' },
-    { value: '#3b82f6', label: 'Azul' },
-    { value: '#ef4444', label: 'Vermelho' },
-    { value: '#8b5cf6', label: 'Violeta' },
-    { value: '#06b6d4', label: 'Ciano' },
-  ]
-
-  const dayOptions = Array.from({ length: 28 }, (_, i) => ({
-    value: i + 1,
-    label: String(i + 1),
-  }))
 
   return (
     <div className="min-h-screen">
@@ -230,116 +182,12 @@ export default function CardsPage() {
           </div>
         )}
 
-        {/* Add/Edit Modal */}
-        <Modal
+        <CardFormModal
           isOpen={modalOpen}
+          card={editingCard}
           onClose={handleCloseModal}
-          title={editingCard ? 'Editar Cartão' : 'Novo Cartão'}
-          footer={
-            <>
-              <Button variant="secondary" onClick={handleCloseModal}>
-                Cancelar
-              </Button>
-              <Button type="submit" form="card-form" loading={submitting}>
-                {editingCard ? 'Salvar' : 'Criar'}
-              </Button>
-            </>
-          }
-        >
-          <form id="card-form" onSubmit={handleSubmit} className="space-y-5">
-            <Input
-              id="name"
-              name="name"
-              label="Nome do Cartão"
-              placeholder="Ex: Nubank, Inter, Itaú..."
-              defaultValue={editingCard?.name || ''}
-              required
-            />
-
-            <Input
-              id="creditLimit"
-              name="creditLimit"
-              type="number"
-              step="0.01"
-              min="0"
-              label="Limite de Crédito"
-              placeholder="0.00"
-              defaultValue={editingCard?.creditLimit || ''}
-              required
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="closingDay" className="block text-sm font-medium text-stone-600 dark:text-stone-300 mb-2">
-                  Dia de Fechamento
-                </label>
-                <select
-                  id="closingDay"
-                  name="closingDay"
-                  defaultValue={editingCard?.closingDay || 1}
-                  className="block w-full rounded-xl border border-stone-200 dark:border-neutral-700 px-4 py-2.5 text-stone-800 dark:text-stone-100 bg-white dark:bg-neutral-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-400/20"
-                  required
-                >
-                  {dayOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="dueDay" className="block text-sm font-medium text-stone-600 dark:text-stone-300 mb-2">
-                  Dia de Vencimento
-                </label>
-                <select
-                  id="dueDay"
-                  name="dueDay"
-                  defaultValue={editingCard?.dueDay || 10}
-                  className="block w-full rounded-xl border border-stone-200 dark:border-neutral-700 px-4 py-2.5 text-stone-800 dark:text-stone-100 bg-white dark:bg-neutral-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-400/20"
-                  required
-                >
-                  {dayOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Color Picker */}
-            <div>
-              <label className="block text-sm font-medium text-stone-600 dark:text-stone-300 mb-2">
-                Cor do Cartão
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {cardColors.map((color) => (
-                  <label key={color.value} className="cursor-pointer">
-                    <input
-                      type="radio"
-                      name="color"
-                      value={color.value}
-                      defaultChecked={(editingCard?.color || '#1a1a1a') === color.value || (!editingCard && color.value === '#1a1a1a')}
-                      className="sr-only peer"
-                    />
-                    <div 
-                      className="w-8 h-8 rounded-lg ring-2 ring-transparent peer-checked:ring-primary-500 peer-checked:ring-offset-2 dark:ring-offset-neutral-900 transition-all hover:scale-110"
-                      style={{ backgroundColor: color.value }}
-                      title={color.label}
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {formError && (
-              <div className="bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 text-sm p-4 rounded-xl border border-rose-200 dark:border-rose-800/30">
-                {formError}
-              </div>
-            )}
-          </form>
-        </Modal>
+          onSaved={() => { handleCloseModal(); loadCards() }}
+        />
 
         {/* Delete Confirmation Modal */}
         <ConfirmModal

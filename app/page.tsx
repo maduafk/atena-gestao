@@ -18,6 +18,7 @@ import { getOnboardingStatus } from '@/lib/actions/onboarding'
 import AutoPayNotices from '@/components/AutoPayNotices'
 import { getAutoPayNotices, syncAutoPaidStatements } from '@/lib/actions/autopay'
 import OnboardingChecklist from '@/components/OnboardingChecklist'
+import { TutorialAutoOpen } from '@/components/Tutorial'
 import { WEEKDAY_NAMES } from '@/lib/weekly'
 import { formatCurrency, formatDateDisplay } from '@/lib/utils'
 import { getSession } from '@/lib/auth'
@@ -40,16 +41,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       <Navbar isAdmin={session?.isAdmin} />
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-          <div>
-            <h1 className="page-title">Visão geral</h1>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <QuickLink href="/import" label="Importar extrato" />
-              <QuickLink href={`/ledger?month=${currentMonth}`} label="Planilha" />
-              <QuickLink href={`/analytics?month=${currentMonth}`} label="Análises" />
-              <QuickLink href={`/people?month=${currentMonth}`} label="Cobranças" />
-              <QuickLink href="/reports" label="Ver o ano" />
-            </div>
-          </div>
+          <h1 className="page-title">Visão geral</h1>
           <Suspense fallback={<div className="h-11 w-56 bg-stone-200 dark:bg-neutral-800 rounded-2xl animate-pulse" />}>
             <MonthSelector currentMonth={currentMonth} />
           </Suspense>
@@ -60,14 +52,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </Suspense>
       </main>
     </div>
-  )
-}
-
-function QuickLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link href={href} className="chip !px-3 !py-1.5 bg-white/70 dark:bg-white/[0.04] border border-black/[0.07] dark:border-white/[0.08] text-stone-700 dark:text-stone-300 shadow-[0_1px_2px_rgb(20_20_20/0.04)] hover:border-black/[0.15] hover:text-ink dark:hover:text-white dark:hover:border-white/20">
-      {label}
-    </Link>
   )
 }
 
@@ -98,6 +82,7 @@ async function DashboardContent({ month }: { month: string }) {
       <MyDebts invites={linkInvites} debts={myDebts} />
       <AutoPayNotices notices={autoPayNotices} />
       <OnboardingChecklist status={onboarding} />
+      <TutorialAutoOpen firstTime={!onboarding.hasCard} />
 
       {/* Saldo e números do mês */}
       <div className="grid lg:grid-cols-3 gap-4">
@@ -122,13 +107,11 @@ async function DashboardContent({ month }: { month: string }) {
           </div>
         </div>
         <Card className="lg:col-span-2">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-5">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-5">
             <CardStat label="Receitas" value={formatCurrency(data.totalIncome)} variant="success" />
-            <CardStat label="Gastos no cartão" value={formatCurrency(data.totalCreditSpending)} />
-            <CardStat label="Gastos no débito" value={formatCurrency(data.totalDebitSpending)} />
+            <CardStat label="Total gasto" value={formatCurrency(spent)} hint={`cartão ${formatCurrency(data.totalCreditSpending)} · débito ${formatCurrency(data.totalDebitSpending)}`} />
             <CardStat label="Pago nas faturas" value={formatCurrency(data.totalPaidTowardsCards)} variant="success" />
             <CardStat label="Faturas em aberto" value={formatCurrency(data.totalOpenOnCards)} variant={Number(data.totalOpenOnCards) > 0 ? 'warning' : 'default'} />
-            <CardStat label="Total gasto" value={formatCurrency(spent)} hint="cartão + débito" />
           </div>
         </Card>
       </div>
@@ -169,7 +152,7 @@ async function DashboardContent({ month }: { month: string }) {
         </div>
         {data.cards.length === 0 ? (
           <Card>
-            <EmptyState title="Nenhum cartão cadastrado" action={<Link href="/cards" className="text-primary-600 dark:text-primary-400 font-medium">Adicionar cartão</Link>} />
+            <EmptyState title="Nenhum cartão cadastrado" text="Cadastre o cartão primeiro: é com ele que as faturas e as compras parceladas funcionam." action={<Link href="/cards?novo=1" className="text-primary-600 dark:text-primary-400 font-medium">Cadastrar cartão</Link>} />
           </Card>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -217,7 +200,7 @@ async function DashboardContent({ month }: { month: string }) {
             <div><p className="eyebrow">Falta</p><p className="font-semibold tabular-nums text-stone-900 dark:text-stone-100">{formatCurrency(Math.max(monthCharges - monthReceived, 0))}</p></div>
           </div>
           <ul className="divide-y divide-stone-100 dark:divide-neutral-800 border-t border-stone-100 dark:border-neutral-800">
-            {people.map(person => {
+            {people.slice(0, 5).map(person => {
               const next = person.weekly?.slots.find(slot => (slot.status === 'today' || slot.status === 'upcoming') && Number(slot.suggested) > 0)
               return (
                 <li key={person.personName} className="flex items-center gap-3 px-5 py-3">
@@ -245,14 +228,28 @@ async function DashboardContent({ month }: { month: string }) {
               )
             })}
           </ul>
+          {people.length > 5 && (
+            <Link href={`/people?month=${month}`} className="block px-5 py-3 border-t border-stone-100 dark:border-neutral-800 text-sm font-medium text-primary-600 dark:text-primary-400">
+              Ver mais {people.length - 5} pessoa(s) →
+            </Link>
+          )}
         </Card>
       )}
 
-      <Card title="Atividade recente" subtitle="Últimos 10 lançamentos">
-        <ActivityList activities={data.recentActivity} />
-      </Card>
-
       <MonthSpreadsheet month={month} />
+
+      <details className="panel group">
+        <summary className="cursor-pointer list-none flex items-center justify-between px-5 py-4">
+          <span>
+            <span className="block font-display font-semibold text-ink dark:text-stone-100">Últimos lançamentos</span>
+            <span className="block text-xs text-stone-500 dark:text-stone-400">Os 10 que entraram por último</span>
+          </span>
+          <span className="text-stone-400 transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
+        </summary>
+        <div className="px-5 pb-5">
+          <ActivityList activities={data.recentActivity} />
+        </div>
+      </details>
     </div>
   )
 }

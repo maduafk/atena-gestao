@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
+import CardFormModal, { SavedCard } from '@/components/CardFormModal'
 import { decodeBankFile, looksLikeCardBillPayment, normalizeText, parseBankFile, ParsedRow, ParseResult } from '@/lib/bank-import'
 import { guessCategory } from '@/lib/categorize'
 import { INCOME_CATEGORIES, SPENDING_CATEGORIES } from '@/lib/categories'
@@ -43,6 +44,33 @@ function guessCard(cards: CardOption[], fileName: string, format: ParseResult['f
  * Mês da fatura (o mês em que ela fecha).
  * Nubank põe o vencimento no nome do arquivo; nos outros, usa a compra à vista mais recente.
  */
+const BANK_NAMES: Record<string, { name: string; color?: string }> = {
+  nubank: { name: 'Nubank', color: '#8b5cf6' },
+  inter: { name: 'Inter', color: '#f59e0b' },
+  itau: { name: 'Itaú', color: '#f59e0b' },
+  bradesco: { name: 'Bradesco', color: '#ef4444' },
+  santander: { name: 'Santander', color: '#ef4444' },
+  c6: { name: 'C6', color: '#1a1a1a' },
+  picpay: { name: 'PicPay', color: '#10b981' },
+  'mercado pago': { name: 'Mercado Pago', color: '#06b6d4' },
+  caixa: { name: 'Caixa', color: '#3b82f6' },
+  next: { name: 'Next', color: '#10b981' },
+  neon: { name: 'Neon', color: '#06b6d4' },
+  xp: { name: 'XP', color: '#1a1a1a' },
+  btg: { name: 'BTG', color: '#3b82f6' },
+  original: { name: 'Original', color: '#10b981' },
+  pan: { name: 'Pan', color: '#3b82f6' },
+  will: { name: 'Will Bank', color: '#f59e0b' },
+}
+
+/** Sugestão de nome e cor para o cartão novo, pelo nome do arquivo (ex.: Nubank_2026-12-23.csv → Nubank). */
+function suggestCard(fileName: string, format: ParseResult['format'] | null): { name: string; color?: string } {
+  if (format === 'nubank-fatura' || format === 'nubank-conta') return BANK_NAMES.nubank
+  const words = ` ${normalizeText(fileName).replace(/[^a-z0-9]+/g, ' ')} `
+  const bank = BANK_WORDS.find(word => words.includes(` ${word} `))
+  return bank ? BANK_NAMES[bank] : { name: '' }
+}
+
 function guessStatementMonth(card: CardOption, fileName: string, rows: ParsedRow[]): string {
   const due = fileName.match(/(20\d{2})-(\d{2})-(\d{2})/)
   if (due) {
@@ -84,9 +112,10 @@ function shortDate(key: string) {
   return `${d}/${m}/${y.slice(2)}`
 }
 
-export default function ImportWizard({ cards }: { cards: CardOption[] }) {
-  const [target, setTarget] = useState<'card' | 'account'>(cards.length > 0 ? 'card' : 'account')
-  const [cardId, setCardId] = useState(cards[0]?.id || '')
+export default function ImportWizard({ cards: initialCards }: { cards: CardOption[] }) {
+  const [cards, setCards] = useState<CardOption[]>(initialCards)
+  const [target, setTarget] = useState<'card' | 'account'>(initialCards.length > 0 ? 'card' : 'account')
+  const [cardId, setCardId] = useState(initialCards[0]?.id || '')
   const selectedCard = cards.find(card => card.id === cardId)
   const [statementMonth, setStatementMonth] = useState(() =>
     selectedCard ? formatStatementMonth(getCurrentStatementMonthForCard(selectedCard.closingDay)) : formatStatementMonth(new Date())
@@ -99,6 +128,11 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<{ created: number; adjusted: number } | null>(null)
   const [filter, setFilter] = useState<'all' | 'selected' | 'duplicates'>('all')
+  // Linhas lidas do arquivo, guardadas para montar a conferência depois de cadastrar o cartão.
+  const [parsed, setParsed] = useState<ParsedRow[]>([])
+  const [cardModal, setCardModal] = useState(false)
+  // Fatura de cartão só entra com o cartão cadastrado.
+  const needsCard = target === 'card' && !selectedCard
 
   const destination: ImportDestination = target === 'card'
     ? { kind: 'card', cardId, statementMonth }
@@ -106,6 +140,7 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
 
   const reset = () => {
     setRows([])
+    setParsed([])
     setFormat(null)
     setWarnings([])
     setFileName('')
@@ -153,10 +188,20 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
       }
       if (result.rows.length > 1000) throw new Error('O arquivo tem mais de 1000 lançamentos. Exporte um período menor.')
 
+      setParsed(result.rows)
+
       // Decide sozinho para onde vai: fatura de cartão ou extrato da conta, qual cartão e qual mês.
       const looksLikeBill = result.format === 'nubank-fatura' || /fatura|cartao|credit/i.test(normalizeText(file.name))
       const looksLikeAccount = result.format === 'nubank-conta' || /extrato|conta/i.test(normalizeText(file.name))
-      const nextTarget = cards.length === 0 ? 'account' : looksLikeAccount && !looksLikeBill ? 'account' : looksLikeBill ? 'card' : target
+      const nextTarget = looksLikeAccount && !looksLikeBill ? 'account' : looksLikeBill ? 'card' : cards.length === 0 ? 'account' : target
+
+      // Fatura de cartão sem nenhum cartão cadastrado: pede o cadastro antes de seguir.
+      if (nextTarget === 'card' && cards.length === 0) {
+        setTarget('card')
+        setCardModal(true)
+        return
+      }
+
       const card = guessCard(cards, file.name, result.format) || selectedCard || cards[0]
       let dest: ImportDestination = { kind: 'account' }
       if (nextTarget === 'card' && card) {
@@ -176,11 +221,12 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
 
   // Trocar destino ou mês refaz a checagem de duplicados.
   const recheck = async (dest: ImportDestination) => {
-    if (rows.length === 0) return
+    const source: ParsedRow[] = rows.length > 0 ? rows : parsed
+    if (source.length === 0) return
     setBusy(true)
     setError(null)
     try {
-      await buildPreview(rows, dest)
+      await buildPreview(source, dest)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao conferir')
     } finally {
@@ -216,8 +262,30 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
     .map((row, index) => ({ row, index }))
     .filter(({ row }) => filter === 'all' || (filter === 'selected' ? row.selected : row.duplicate)), [rows, filter])
 
+  // Cartão cadastrado aqui mesmo: entra na lista, já fica escolhido e a conferência continua.
+  const onCardCreated = async (card: SavedCard) => {
+    setCards(current => [...current, card])
+    setCardId(card.id)
+    setCardModal(false)
+    setTarget('card')
+    const month = parsed.length > 0 ? guessStatementMonth(card, fileName, parsed) : formatStatementMonth(getCurrentStatementMonthForCard(card.closingDay))
+    setStatementMonth(month)
+    if (parsed.length === 0) return
+    setBusy(true)
+    setError(null)
+    try {
+      await buildPreview(parsed, { kind: 'card', cardId: card.id, statementMonth: month })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao conferir')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const suggestion = suggestCard(fileName, format)
+
   const submit = async () => {
-    if (!canSubmit) return
+    if (!canSubmit || needsCard) return
     setBusy(true)
     setError(null)
     try {
@@ -253,7 +321,7 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
             {target === 'card' && selectedCard ? (
               <Link href={`/cards/${selectedCard.id}?month=${statementMonth}`}><Button>Ver fatura do {selectedCard.name}</Button></Link>
             ) : (
-              <Link href="/debit"><Button>Ver débitos</Button></Link>
+              <Link href="/account"><Button>Ver a conta</Button></Link>
             )}
             <Link href="/analytics"><Button variant="secondary">Ver análises</Button></Link>
             <Button variant="ghost" onClick={reset}>Importar outro arquivo</Button>
@@ -294,9 +362,14 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
             <button
               key={value}
               type="button"
-              disabled={busy || (value === 'card' && cards.length === 0)}
+              disabled={busy}
               onClick={() => {
                 setTarget(value)
+                if (value === 'card' && cards.length === 0) {
+                  setRows([])
+                  setCardModal(true)
+                  return
+                }
                 recheck(value === 'card' ? { kind: 'card', cardId, statementMonth } : { kind: 'account' })
               }}
               className={`text-left rounded-xl border p-3.5 disabled:opacity-50 ${
@@ -310,9 +383,20 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
             </button>
           ))}
         </div>
-        {cards.length === 0 && (
-          <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">
-            Você ainda não tem cartão cadastrado. <Link href="/cards" className="font-semibold underline">Cadastre o cartão</Link> para importar a fatura.
+        {needsCard && (
+          <div className="mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-3.5">
+            <p className="text-sm text-amber-800 dark:text-amber-300">
+              <strong>Cadastre o cartão primeiro.</strong>{' '}
+              {parsed.length > 0
+                ? `Esse arquivo é a fatura de um cartão (${parsed.length} lançamentos). Depois do cadastro as compras aparecem aqui para conferir.`
+                : 'Para importar a fatura, o cartão precisa estar cadastrado, com o dia de fechamento.'}
+            </p>
+            <Button className="shrink-0" onClick={() => setCardModal(true)}>Cadastrar cartão</Button>
+          </div>
+        )}
+        {target === 'account' && cards.length === 0 && (
+          <p className="mb-3 text-xs text-stone-500 dark:text-stone-400">
+            Para importar fatura de cartão, cadastre o cartão primeiro: escolha “Fatura do cartão” acima.
           </p>
         )}
 
@@ -472,6 +556,26 @@ export default function ImportWizard({ cards }: { cards: CardOption[] }) {
           </div>
         </Card>
       )}
+
+      <CardFormModal
+        isOpen={cardModal}
+        onClose={() => {
+          setCardModal(false)
+          if (cards.length === 0) {
+            // Sem cartão, volta para o extrato da conta.
+            setTarget('account')
+            if (parsed.length > 0) recheck({ kind: 'account' })
+          }
+        }}
+        onSaved={onCardCreated}
+        defaultName={suggestion.name}
+        defaultColor={suggestion.color}
+        intro={
+          <p className="rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200 dark:border-primary-900/60 p-3 text-sm text-stone-700 dark:text-stone-200">
+            Para importar a fatura, cadastre o cartão dela. Os dias de fechamento e vencimento estão no app do banco.
+          </p>
+        }
+      />
 
       {warnings.length > 0 && rows.length > 0 && (
         <details className="text-xs text-stone-500 dark:text-stone-400">

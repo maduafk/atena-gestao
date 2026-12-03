@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import Navbar from '@/components/Navbar'
 import PageHeader from '@/components/PageHeader'
+import SectionTabs from '@/components/SectionTabs'
 import MonthSelector from '@/components/MonthSelector'
 import MonthBillsOverview from '@/components/MonthBillsOverview'
 import ReconcileFiles from '@/components/ReconcileFiles'
@@ -21,6 +22,7 @@ export default async function ReconcilePage({ searchParams }: { searchParams: Pr
     <div className="min-h-screen">
       <Navbar isAdmin={session?.isAdmin} />
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <SectionTabs section="files" current="/reconcile" month={month} />
         <PageHeader
           title="Conferir fatura"
           subtitle="A fatura do mês de todos os cartões somados: quanto é de outras pessoas, quanto é seu e quanto falta pagar."

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { logout } from '@/lib/actions/auth'
 import ThemeToggle from './ThemeToggle'
+import Tutorial, { TUTORIAL_EVENT } from './Tutorial'
 
 interface NavbarProps {
   isAdmin?: boolean
@@ -15,59 +16,41 @@ interface NavItem {
   href: string
   label: string
   icon: string
+  match?: string[] // outras páginas que ficam dentro desta entrada
 }
 
 const ICONS = {
   home: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',
   chart: 'M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z',
-  year: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
   card: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z',
-  debit: 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z',
-  income: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+  account: 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z',
   upload: 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12',
   people: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
-  receivable: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
   settings: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z',
   admin: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z',
   logout: 'M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1',
   more: 'M4 6h16M4 12h16M4 18h16',
-  table: 'M3 10h18M3 14h18M10 3v18M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z',
   repeat: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
-  check: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
+  help: 'M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
 }
 
-// Agrupado pelo que você vai fazer, não pelo tipo de tela.
+// Poucas entradas: o que é parecido fica junto, com abas dentro da página.
 const groups: { title: string; items: NavItem[] }[] = [
   {
     title: 'Dia a dia',
     items: [
       { href: '/', label: 'Início', icon: ICONS.home },
       { href: '/cards', label: 'Cartões', icon: ICONS.card },
-      { href: '/debit', label: 'Débito', icon: ICONS.debit },
-      { href: '/income', label: 'Receitas', icon: ICONS.income },
+      { href: '/account', label: 'Conta', icon: ICONS.account, match: ['/debit', '/income'] },
       { href: '/subscriptions', label: 'Assinaturas', icon: ICONS.repeat },
+      { href: '/people', label: 'Cobranças', icon: ICONS.people, match: ['/receivables'] },
     ],
   },
   {
-    title: 'Pessoas',
+    title: 'Ferramentas',
     items: [
-      { href: '/people', label: 'Cobranças', icon: ICONS.people },
-      { href: '/receivables', label: 'A receber', icon: ICONS.receivable },
-    ],
-  },
-  {
-    title: 'Relatórios',
-    items: [
-      { href: '/analytics', label: 'Análises', icon: ICONS.chart },
-      { href: '/ledger', label: 'Planilha', icon: ICONS.table },
-      { href: '/reports', label: 'Ano', icon: ICONS.year },
-    ],
-  },
-  {
-    title: 'Arquivos do banco',
-    items: [
-      { href: '/import', label: 'Importar extrato', icon: ICONS.upload },
-      { href: '/reconcile', label: 'Conferir fatura', icon: ICONS.check },
+      { href: '/analytics', label: 'Relatórios', icon: ICONS.chart, match: ['/ledger', '/reports'] },
+      { href: '/import', label: 'Arquivos do banco', icon: ICONS.upload, match: ['/reconcile'] },
     ],
   },
 ]
@@ -77,11 +60,16 @@ const mobileLeft: NavItem[] = [
   { href: '/cards', label: 'Cartões', icon: ICONS.card },
 ]
 const mobileRight: NavItem[] = [
-  { href: '/people', label: 'Cobranças', icon: ICONS.people },
+  { href: '/people', label: 'Cobranças', icon: ICONS.people, match: ['/receivables'] },
 ]
+const importItem: NavItem = { href: '/import', label: 'Importar', icon: ICONS.upload, match: ['/reconcile'] }
 
-function isActive(pathname: string, href: string) {
+function matches(pathname: string, href: string) {
   return pathname === href || (href !== '/' && pathname.startsWith(href))
+}
+
+function isActive(pathname: string, item: NavItem) {
+  return matches(pathname, item.href) || (item.match ?? []).some(href => matches(pathname, href))
 }
 
 function Icon({ d, className = 'w-5 h-5', strokeWidth = 1.9 }: { d: string; className?: string; strokeWidth?: number }) {
@@ -104,7 +92,7 @@ function Wordmark({ className = 'h-5' }: { className?: string }) {
 }
 
 function NavLink({ item, pathname, onClick }: { item: NavItem; pathname: string; onClick?: () => void }) {
-  const active = isActive(pathname, item.href)
+  const active = isActive(pathname, item)
   return (
     <Link
       href={item.href}
@@ -125,9 +113,17 @@ function NavLink({ item, pathname, onClick }: { item: NavItem; pathname: string;
   )
 }
 
-function Footer({ isAdmin, pathname, onNavigate }: { isAdmin: boolean; pathname: string; onNavigate?: () => void }) {
+function Footer({ isAdmin, pathname, onNavigate, onHelp }: { isAdmin: boolean; pathname: string; onNavigate?: () => void; onHelp: () => void }) {
   return (
     <div className="space-y-1">
+      <button
+        type="button"
+        onClick={onHelp}
+        className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium text-stone-600 dark:text-stone-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-ink dark:hover:text-stone-100"
+      >
+        <span className="text-stone-400 dark:text-stone-500"><Icon d={ICONS.help} /></span>
+        Como usar
+      </button>
       {isAdmin && <NavLink item={{ href: '/admin/users', label: 'Usuários', icon: ICONS.admin }} pathname={pathname} onClick={onNavigate} />}
       <NavLink item={{ href: '/settings', label: 'Configurações', icon: ICONS.settings }} pathname={pathname} onClick={onNavigate} />
       <div className="flex items-center gap-1">
@@ -147,7 +143,7 @@ function Footer({ isAdmin, pathname, onNavigate }: { isAdmin: boolean; pathname:
 }
 
 function BottomLink({ item, pathname }: { item: NavItem; pathname: string }) {
-  const active = isActive(pathname, item.href)
+  const active = isActive(pathname, item)
   return (
     <Link
       href={item.href}
@@ -165,13 +161,22 @@ function BottomLink({ item, pathname }: { item: NavItem; pathname: string }) {
 export default function Navbar({ isAdmin = false }: NavbarProps) {
   const pathname = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
 
   useEffect(() => {
     setMoreOpen(false)
   }, [pathname])
 
-  const mobileMoreActive = ![...mobileLeft, ...mobileRight].some(item => isActive(pathname, item.href)) && !isActive(pathname, '/import')
-  const importActive = isActive(pathname, '/import')
+  // Qualquer tela pode abrir o tutorial (ex.: no primeiro acesso).
+  useEffect(() => {
+    const open = () => setHelpOpen(true)
+    window.addEventListener(TUTORIAL_EVENT, open)
+    return () => window.removeEventListener(TUTORIAL_EVENT, open)
+  }, [])
+
+  const openHelp = () => { setMoreOpen(false); setHelpOpen(true) }
+  const importActive = isActive(pathname, importItem)
+  const mobileMoreActive = ![...mobileLeft, ...mobileRight].some(item => isActive(pathname, item)) && !importActive
 
   return (
     <>
@@ -192,7 +197,7 @@ export default function Navbar({ isAdmin = false }: NavbarProps) {
           ))}
         </nav>
         <div className="px-3 py-3 border-t border-black/[0.06] dark:border-white/[0.06]">
-          <Footer isAdmin={isAdmin} pathname={pathname} />
+          <Footer isAdmin={isAdmin} pathname={pathname} onHelp={openHelp} />
         </div>
       </aside>
 
@@ -248,12 +253,14 @@ export default function Navbar({ isAdmin = false }: NavbarProps) {
                 </div>
               ))}
               <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06]">
-                <Footer isAdmin={isAdmin} pathname={pathname} onNavigate={() => setMoreOpen(false)} />
+                <Footer isAdmin={isAdmin} pathname={pathname} onNavigate={() => setMoreOpen(false)} onHelp={openHelp} />
               </div>
             </div>
           </div>
         </div>
       )}
+
+      <Tutorial isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
     </>
   )
 }

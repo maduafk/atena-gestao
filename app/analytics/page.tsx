@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import Navbar from '@/components/Navbar'
 import PageHeader from '@/components/PageHeader'
+import SectionTabs from '@/components/SectionTabs'
 import MonthSelector from '@/components/MonthSelector'
 import AnalyticsView from '@/components/AnalyticsView'
 import { getSpendingAnalysis } from '@/lib/actions/analytics'
@@ -30,6 +31,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
     <div className="min-h-screen">
       <Navbar isAdmin={session?.isAdmin} />
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+        <SectionTabs section="reports" current="/analytics" month={month} />
         <PageHeader
           title="Análises"
           subtitle="Com o que você mais gasta, onde e como isso muda mês a mês. Cartão conta pelo mês da fatura."

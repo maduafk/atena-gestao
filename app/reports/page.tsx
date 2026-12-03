@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
+import SectionTabs from '@/components/SectionTabs'
 import Card from '@/components/ui/Card'
 import { getYearReport } from '@/lib/actions/reports'
 import { getSession } from '@/lib/auth'
@@ -21,6 +22,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     <div className="min-h-screen">
       <Navbar isAdmin={session?.isAdmin} />
       <main className="max-w-5xl mx-auto px-4 py-6">
+        <SectionTabs section="reports" current="/reports" />
         <div className="flex items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Ano {year}</h1>

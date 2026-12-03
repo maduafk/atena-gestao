@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import Navbar from '@/components/Navbar'
 import PageHeader from '@/components/PageHeader'
+import SectionTabs from '@/components/SectionTabs'
 import MonthSelector from '@/components/MonthSelector'
 import LedgerView from '@/components/LedgerView'
 import { getLedger } from '@/lib/actions/ledger'
@@ -32,6 +33,7 @@ export default async function LedgerPage({ searchParams }: LedgerPageProps) {
     <div className="min-h-screen">
       <Navbar isAdmin={session?.isAdmin} />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <SectionTabs section="reports" current="/ledger" month={month} />
         <PageHeader
           title="Planilha"
           subtitle="Todos os lançamentos em linhas e colunas: cartão, débito e receitas. Filtre, agrupe, mude a categoria e baixe em Excel."
