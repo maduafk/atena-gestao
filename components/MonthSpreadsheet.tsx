@@ -42,7 +42,7 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
     if (!data) return
 
     // Calculate totals
-    const totalEntradas = data.summary.totalIncome + data.summary.totalPayments
+    const totalEntradas = data.summary.totalIncome + data.summary.billFunding
     const totalSaidas = data.summary.totalDebit + data.summary.totalCredit
 
     // Prepare data rows with separate columns for entrada/saída
@@ -60,6 +60,8 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
       { 'Data': '', 'Descrição': 'RESUMO DO MÊS', 'Categoria': '', 'Entrada': '', 'Saída': '' },
       { 'Data': '', 'Descrição': 'Total Entradas', 'Categoria': '', 'Entrada': totalEntradas, 'Saída': '' },
       { 'Data': '', 'Descrição': 'Total Saídas', 'Categoria': '', 'Entrada': '', 'Saída': totalSaidas },
+      ...(data.summary.billFunding > 0 ? [{ 'Data': '', 'Descrição': 'Entrou para pagar fatura (já nas entradas)', 'Categoria': '', 'Entrada': data.summary.billFunding, 'Saída': '' }] : []),
+      ...(data.summary.openBills > 0 ? [{ 'Data': '', 'Descrição': 'Falta pagar da fatura (já no saldo)', 'Categoria': '', 'Entrada': '', 'Saída': data.summary.openBills }] : []),
       {},
       { 'Data': '', 'Descrição': 'Saldo Este Mês', 'Categoria': '', 'Entrada': data.summary.balance >= 0 ? data.summary.balance : '', 'Saída': data.summary.balance < 0 ? Math.abs(data.summary.balance) : '' },
       { 'Data': '', 'Descrição': 'Saldo Meses Anteriores', 'Categoria': '', 'Entrada': data.summary.previousBalance >= 0 ? data.summary.previousBalance : '', 'Saída': data.summary.previousBalance < 0 ? Math.abs(data.summary.previousBalance) : '' },
@@ -91,7 +93,7 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
     if (!data) return
 
     // Calculate totals
-    const totalEntradas = data.summary.totalIncome + data.summary.totalPayments
+    const totalEntradas = data.summary.totalIncome + data.summary.billFunding
     const totalSaidas = data.summary.totalDebit + data.summary.totalCredit
 
     const doc = new jsPDF({
@@ -239,13 +241,14 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
     )
   }
 
-  const totalEntradas = data.summary.totalIncome + data.summary.totalPayments
+  const totalEntradas = data.summary.totalIncome + data.summary.billFunding
   const totalSaidas = data.summary.totalDebit + data.summary.totalCredit
   const typeChip: Record<string, string> = {
     'Receita': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
     'Débito': 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
     'Cartão de Crédito': 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300',
     'Pagamento Cartão': 'bg-stone-100 text-stone-600 dark:bg-neutral-800 dark:text-stone-300',
+    'Para pagar fatura': 'bg-primary-400/20 text-primary-800 dark:text-primary-300',
   }
 
   return (
@@ -267,8 +270,10 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
           <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">+{formatCurrency(totalEntradas.toString())}</p>
           <div className="mt-2 space-y-0.5 text-xs text-stone-500 dark:text-stone-400">
             <p className="flex justify-between"><span>Receitas</span><span className="tabular-nums">{formatCurrency(data.summary.totalIncome.toString())}</span></p>
-            {data.summary.totalPayments > 0 && (
-              <p className="flex justify-between"><span>Pagto. cartão</span><span className="tabular-nums">{formatCurrency(data.summary.totalPayments.toString())}</span></p>
+            {data.summary.billFunding > 0 && (
+              <p className="flex justify-between" title="Fatura paga sem receita anotada para cobrir: o dinheiro entrou de algum lugar só para pagar a fatura">
+                <span>Para pagar fatura</span><span className="tabular-nums">{formatCurrency(data.summary.billFunding.toString())}</span>
+              </p>
             )}
           </div>
         </div>
@@ -290,6 +295,12 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
               <p className="flex justify-between"><span>Meses anteriores</span><span className="tabular-nums">{formatCurrency(data.summary.previousBalance.toString())}</span></p>
             )}
             <p className="flex justify-between"><span>Este mês</span><span className="tabular-nums">{formatCurrency(data.summary.balance.toString())}</span></p>
+            {data.summary.totalPayments > 0 && (
+              <p className="flex justify-between"><span>Pago de fatura</span><span className="tabular-nums">{formatCurrency(data.summary.totalPayments.toString())}</span></p>
+            )}
+            {data.summary.openBills > 0 && (
+              <p className="flex justify-between text-amber-600 dark:text-amber-400"><span>Falta pagar da fatura</span><span className="tabular-nums">-{formatCurrency(data.summary.openBills.toString())}</span></p>
+            )}
           </div>
         </div>
       </div>

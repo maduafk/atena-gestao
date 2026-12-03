@@ -4,8 +4,13 @@ import { prisma } from '@/lib/db'
 import { verifySession } from '@/lib/auth'
 import { getMonthCharges } from '@/lib/actions/charges'
 import { generateRecurringForMonth } from '@/lib/actions/recurring'
-import { parseStatementMonth, getClosingDate, getDueDate, formatStatementMonth, getCurrentStatementMonthForCard } from '@/lib/utils'
+import { formatCurrency, parseStatementMonth, getClosingDate, getDueDate, formatStatementMonth, getCurrentStatementMonthForCard } from '@/lib/utils'
 import DecimalJS from 'decimal.js'
+import { runBalance, MonthFlow, BalanceResult } from '@/lib/month-balance'
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  pix: 'Pix', boleto: 'boleto', debito: 'débito', other: 'outro', auto: 'automático', 'auto-confirmed': 'automático',
+}
 
 export interface CardSummary {
   id: string
@@ -27,6 +32,7 @@ export interface DashboardData {
   balance: string
   previousBalance: string  // Saldo acumulado dos meses anteriores
   accumulatedBalance: string  // Saldo total (anterior + atual)
+  billFunding: string  // Dinheiro que entrou neste mês só para pagar fatura (sem receita anotada)
   cards: CardSummary[]
   recentActivity: ActivityItem[]
   // Loans data (only if enabled)
@@ -68,41 +74,55 @@ export interface ActivityItem {
 }
 
 /**
- * Calcula o saldo acumulado de todos os meses anteriores ao mês informado
- * Saldo = Receitas - Débitos - Pagamentos de Cartão
+ * Saldo até o fim do mês informado: dinheiro na conta menos o que falta pagar das faturas.
+ * Fatura paga sem receita anotada para cobrir vira "entrou para pagar a fatura" (ver lib/month-balance).
  */
-async function getAccumulatedBalanceBefore(userId: string, beforeMonth: Date): Promise<DecimalJS> {
-  // Receitas anteriores
-  const incomeAgg = await prisma.incomeTransaction.aggregate({
-    where: {
-      userId,
-      date: { lt: beforeMonth },
-    },
-    _sum: { amount: true },
-  })
-  const totalIncome = new DecimalJS(incomeAgg._sum.amount?.toString() || '0')
+async function getBalance(userId: string, statementMonth: string): Promise<BalanceResult> {
+  const nextMonth = parseStatementMonth(statementMonth)
+  nextMonth.setMonth(nextMonth.getMonth() + 1)
 
-  // Débitos anteriores
-  const debitAgg = await prisma.debitTransaction.aggregate({
-    where: {
-      userId,
-      date: { lt: beforeMonth },
-    },
-    _sum: { amount: true },
-  })
-  const totalDebit = new DecimalJS(debitAgg._sum.amount?.toString() || '0')
+  const [incomes, debits, payments, installments] = await Promise.all([
+    prisma.incomeTransaction.findMany({ where: { userId, date: { lt: nextMonth } }, select: { date: true, amount: true } }),
+    prisma.debitTransaction.findMany({ where: { userId, date: { lt: nextMonth } }, select: { date: true, amount: true } }),
+    prisma.cardPayment.groupBy({ by: ['cardId', 'statementMonth'], where: { userId, statementMonth: { lt: nextMonth } }, _sum: { amount: true } }),
+    prisma.cardInstallment.groupBy({ by: ['cardId', 'statementMonth'], where: { userId, statementMonth: { lt: nextMonth } }, _sum: { amount: true } }),
+  ])
 
-  // Pagamentos de cartão anteriores
-  const paymentsAgg = await prisma.cardPayment.aggregate({
-    where: {
-      userId,
-      statementMonth: { lt: beforeMonth },
-    },
-    _sum: { amount: true },
-  })
-  const totalPayments = new DecimalJS(paymentsAgg._sum.amount?.toString() || '0')
+  const key = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
+  const flows = new Map<string, MonthFlow>()
+  const flowFor = (k: string) => {
+    let flow = flows.get(k)
+    if (!flow) {
+      flow = { key: k, income: new DecimalJS(0), debit: new DecimalJS(0), payments: new DecimalJS(0), open: new DecimalJS(0) }
+      flows.set(k, flow)
+    }
+    return flow
+  }
 
-  return totalIncome.minus(totalDebit).minus(totalPayments)
+  for (const income of incomes) {
+    const flow = flowFor(key(income.date))
+    flow.income = flow.income.plus(income.amount.toString())
+  }
+  for (const debit of debits) {
+    const flow = flowFor(key(debit.date))
+    flow.debit = flow.debit.plus(debit.amount.toString())
+  }
+  const paidByStatement = new Map<string, DecimalJS>()
+  for (const payment of payments) {
+    const amount = new DecimalJS(payment._sum.amount?.toString() || '0')
+    const flow = flowFor(key(payment.statementMonth))
+    flow.payments = flow.payments.plus(amount)
+    paidByStatement.set(`${payment.cardId}:${key(payment.statementMonth)}`, amount)
+  }
+  for (const group of installments) {
+    const k = key(group.statementMonth)
+    const total = new DecimalJS(group._sum.amount?.toString() || '0')
+    const paid = paidByStatement.get(`${group.cardId}:${k}`) || new DecimalJS(0)
+    const flow = flowFor(k)
+    flow.open = flow.open.plus(DecimalJS.max(total.minus(paid), 0))
+  }
+
+  return runBalance(Array.from(flows.values()), statementMonth)
 }
 
 export async function getDashboardData(statementMonth: string): Promise<DashboardData> {
@@ -193,14 +213,12 @@ export async function getDashboardData(statementMonth: string): Promise<Dashboar
   })
   const totalIncome = new DecimalJS(incomeAgg._sum.amount?.toString() || '0')
 
-  // Calculate balance of THIS month only: income - debit spending - card payments
-  const balance = totalIncome.minus(totalDebitSpending).minus(totalPaidTowardsCards)
-
-  // Calculate accumulated balance from previous months
-  const previousBalance = await getAccumulatedBalanceBefore(session.userId, monthDate)
-  
-  // Total accumulated balance (previous + current month)
-  const accumulatedBalance = previousBalance.plus(balance)
+  // Saldo: dinheiro menos o que falta pagar das faturas (o que foi pago sem receita conta como entrada para a fatura)
+  const balanceResult = await getBalance(session.userId, statementMonth)
+  const balance = balanceResult.month
+  const previousBalance = balanceResult.previous
+  const accumulatedBalance = balanceResult.total
+  const billFunding = balanceResult.billFunding
 
   // Get recent activity (last 10 items)
   const recentActivity = await getRecentActivity(session.userId, 10)
@@ -343,6 +361,7 @@ export async function getDashboardData(statementMonth: string): Promise<Dashboar
     balance: balance.toString(),
     previousBalance: previousBalance.toString(),
     accumulatedBalance: accumulatedBalance.toString(),
+    billFunding: billFunding.toString(),
     cards: cardSummaries,
     recentActivity,
     loansEnabled,
@@ -428,10 +447,11 @@ async function getRecentActivity(userId: string, limit: number): Promise<Activit
 // Interface for detailed month data (for spreadsheet)
 export interface MonthDetailRow {
   date: string
-  type: 'Cartão de Crédito' | 'Débito' | 'Receita' | 'Pagamento Cartão'
+  type: 'Cartão de Crédito' | 'Débito' | 'Receita' | 'Pagamento Cartão' | 'Para pagar fatura'
   description: string
   category: string
   amount: number
+  paidAmount?: number // pagamento de fatura: quanto foi pago (não soma em entrada nem saída)
   cardName?: string
 }
 
@@ -442,6 +462,8 @@ export interface MonthDetailData {
     totalDebit: number
     totalCredit: number
     totalPayments: number
+    billFunding: number  // entrou só para pagar fatura (sem receita anotada)
+    openBills: number  // falta pagar das faturas até este mês
     balance: number
     previousBalance: number  // Saldo acumulado anterior
     accumulatedBalance: number  // Saldo total
@@ -538,13 +560,16 @@ export async function getMonthDetailData(statementMonth: string): Promise<MonthD
     orderBy: { paymentDate: 'asc' },
   })
 
+  // Pagamento de fatura não é entrada nem saída aqui: o gasto já entrou nas compras do cartão.
+  // Fica na lista só para mostrar quanto foi pago e quando.
   for (const payment of payments) {
     rows.push({
       date: payment.paymentDate.toISOString().split('T')[0],
       type: 'Pagamento Cartão',
-      description: `Pagamento ${payment.card.name} - ${payment.method}`,
+      description: `Fatura ${payment.card.name} paga: ${formatCurrency(payment.amount.toString())} (${PAYMENT_METHOD_LABELS[payment.method] || payment.method})`,
       category: payment.card.name,
-      amount: Number(payment.amount), // Positive because it's paying off debt
+      amount: 0,
+      paidAmount: Number(payment.amount),
       cardName: payment.card.name,
     })
   }
@@ -565,20 +590,23 @@ export async function getMonthDetailData(statementMonth: string): Promise<MonthD
     .filter(r => r.type === 'Cartão de Crédito')
     .reduce((sum, r) => sum + Math.abs(r.amount), 0)
 
-  const totalPayments = rows
-    .filter(r => r.type === 'Pagamento Cartão')
-    .reduce((sum, r) => sum + r.amount, 0)
+  const totalPayments = payments.reduce((sum, payment) => sum + Number(payment.amount), 0)
 
-  // Balanço deste mês: Receita - Débito - Pagamentos de Cartão
-  // (Crédito não entra aqui porque só afeta quando paga a fatura)
-  const balance = totalIncome - totalDebit - totalPayments
-
-  // Saldo acumulado dos meses anteriores
-  const previousBalance = await getAccumulatedBalanceBefore(session.userId, monthDate)
-  const previousBalanceNum = previousBalance.toNumber()
-
-  // Saldo total acumulado
-  const accumulatedBalance = previousBalanceNum + balance
+  // Saldo: dinheiro menos o que falta pagar das faturas. O que foi pago sem receita para cobrir
+  // vira uma entrada "para pagar a fatura", para ficar claro por onde o dinheiro passou.
+  const balanceResult = await getBalance(session.userId, statementMonth)
+  const billFunding = balanceResult.billFunding.toNumber()
+  if (billFunding > 0) {
+    const lastPayment = payments[payments.length - 1]
+    rows.push({
+      date: (lastPayment?.paymentDate ?? monthDate).toISOString().split('T')[0],
+      type: 'Para pagar fatura',
+      description: 'Dinheiro que entrou para pagar a fatura (sem receita anotada)',
+      category: 'Para fatura',
+      amount: billFunding,
+    })
+    rows.sort((a, b) => a.date.localeCompare(b.date))
+  }
 
   return {
     rows,
@@ -587,9 +615,11 @@ export async function getMonthDetailData(statementMonth: string): Promise<MonthD
       totalDebit,
       totalCredit,
       totalPayments,
-      balance,
-      previousBalance: previousBalanceNum,
-      accumulatedBalance,
+      billFunding,
+      openBills: balanceResult.openBills.toNumber(),
+      balance: balanceResult.month.toNumber(),
+      previousBalance: balanceResult.previous.toNumber(),
+      accumulatedBalance: balanceResult.total.toNumber(),
     },
   }
 }

@@ -105,7 +105,12 @@ async function DashboardContent({ month }: { month: string }) {
             <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-white/60">Saldo do mês</p>
           </div>
           <p className={`mt-3 figure text-[2.7rem] leading-none ${Number(data.balance) < 0 ? 'text-rose-400' : 'text-primary-400'}`}>{formatCurrency(data.balance)}</p>
-          <p className="mt-2.5 text-xs text-white/50">Receitas − débito − pagamentos de fatura</p>
+          <p className="mt-2.5 text-xs text-white/50">Receitas − gastos do mês (o que falta da fatura já sai daqui)</p>
+          {Number(data.billFunding) > 0 && (
+            <p className="mt-1 text-xs text-white/50">
+              <span className="figure text-white/80">{formatCurrency(data.billFunding)}</span> entrou só para pagar fatura
+            </p>
+          )}
           <div className="mt-6 rounded-xl bg-white/[0.06] ring-1 ring-white/[0.08] px-3.5 py-2.5 flex items-center justify-between text-sm backdrop-blur">
             <span className="text-white/70">Saldo acumulado</span>
             <span className={`figure ${Number(data.accumulatedBalance) >= 0 ? 'text-white' : 'text-rose-300'}`}>{formatCurrency(data.accumulatedBalance)}</span>
