@@ -83,7 +83,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
   const paid = Number(person.paidThisMonth)
   const progress = total > 0 ? Math.min(paid / total, 1) : 0
   const weekly = person.weekly
-  const nextSlot = weekly?.slots.find(slot => slot.status !== 'past')
+  const nextSlot = weekly?.slots.find(slot => (slot.status === 'today' || slot.status === 'upcoming') && Number(slot.suggested) > 0)
   const settled = total > 0 && paid >= total
 
   const changePlan = async (frequency: 'monthly' | 'weekly', weekday = person.weekday) => {
@@ -121,9 +121,8 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
     }
   }
 
-  // Semanas que já passaram e não têm pagamento registrado naquele dia
-  const paidDates = new Set(person.payments.map(payment => payment.paymentDate))
-  const unpaidPast = weekly ? weekly.slots.filter(slot => slot.status === 'past' && !paidDates.has(slot.date)) : []
+  // Semanas que já passaram sem nenhum pagamento valendo por elas
+  const unpaidPast = weekly ? weekly.slots.filter(slot => slot.status === 'past') : []
 
   const markPastPaid = async () => {
     if (!weekly || unpaidPast.length === 0) return
@@ -259,8 +258,8 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
             {weekly.slots.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {weekly.slots.map(slot => {
-                  const paidSlot = paidDates.has(slot.date)
-                  if (slot.status === 'past' && !paidSlot) {
+                  const paidSlot = slot.status === 'paid'
+                  if (slot.status === 'past') {
                     return (
                       <button
                         key={slot.date}
@@ -283,11 +282,11 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
                             ? 'bg-primary-600 text-white'
                             : 'bg-white text-stone-700 dark:bg-neutral-900 dark:text-stone-200 border border-stone-200 dark:border-neutral-700'
                       }`}
-                      title={paidSlot ? 'Pago' : `Sugestão: ${formatCurrency(slot.suggested)}`}
+                      title={paidSlot ? `Pago: ${formatCurrency(slot.paid ?? '0')}` : `Sugestão: ${formatCurrency(slot.suggested)}`}
                     >
                       {dayLabel(slot.date)}
                       {paidSlot
-                        ? <span>· pago ✓</span>
+                        ? <span className="tabular-nums">· {formatCurrency(slot.paid ?? '0')} ✓</span>
                         : Number(slot.suggested) > 0 && <span className="tabular-nums opacity-80">· {formatCurrency(slot.suggested)}</span>}
                     </span>
                   )

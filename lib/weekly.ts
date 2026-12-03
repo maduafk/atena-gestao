@@ -5,7 +5,8 @@ export const WEEKDAY_NAMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta'
 export interface WeeklySlot {
   date: string // YYYY-MM-DD
   suggested: string // quanto cobrar nesse dia (só nas datas que ainda não passaram)
-  status: 'past' | 'today' | 'upcoming'
+  status: 'past' | 'today' | 'upcoming' | 'paid'
+  paid?: string // quanto já entrou valendo por essa semana
 }
 
 export interface WeeklyPlan {
@@ -74,6 +75,7 @@ export function buildWeeklyPlan(input: {
   closing: Date
   weekday: number
   today?: Date
+  payments?: { date: string; amount: Decimal.Value }[] // pagamentos do mês (YYYY-MM-DD)
 }): WeeklyPlan {
   const today = startOfDay(input.today ?? new Date())
   const total = Decimal.max(new Decimal(input.total), 0)
@@ -81,13 +83,41 @@ export function buildWeeklyPlan(input: {
   const remaining = Decimal.max(total.minus(paid), 0)
 
   const dates = weekdaysBetween(input.previousClosing, input.closing, input.weekday)
-  const upcoming = dates.filter(date => date >= today)
+  const keys = dates.map(toKey)
+
+  // Cada pagamento "ocupa" a semana mais próxima da data dele (pagou na terça, vale pela quarta;
+  // pagou na quinta atrasado, vale pela quarta que passou). Semana ocupada não entra na divisão.
+  const paidBySlot = new Map<number, Decimal>()
+  const dayNumber = (key: string) => {
+    const [y, m, d] = key.split('-').map(Number)
+    return Date.UTC(y, m - 1, d) / 86_400_000
+  }
+  for (const payment of [...(input.payments ?? [])].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (keys.length === 0) break
+    const target = dayNumber(payment.date)
+    let best = -1
+    for (let i = 0; i < keys.length; i++) {
+      if (paidBySlot.has(i)) continue
+      if (best === -1 || Math.abs(dayNumber(keys[i]) - target) < Math.abs(dayNumber(keys[best]) - target)) best = i
+    }
+    if (best === -1) {
+      // todas as semanas já têm pagamento: soma na mais próxima
+      best = keys.reduce((closest, key, i) => (Math.abs(dayNumber(key) - target) < Math.abs(dayNumber(keys[closest]) - target) ? i : closest), 0)
+    }
+    paidBySlot.set(best, (paidBySlot.get(best) ?? new Decimal(0)).plus(payment.amount))
+  }
+
+  const future = dates.map((date, index) => ({ date, index })).filter(item => item.date >= today)
+  const open = future.filter(item => !paidBySlot.has(item.index))
+  // Se todas as próximas semanas já foram pagas mas ainda falta algo, cobra na última.
+  const targets = remaining.greaterThan(0) && open.length === 0 ? future.slice(-1) : open
   // Datas que já passaram (a de hoje ainda não conta como atraso)
   const elapsed = dates.filter(date => date < today)
 
   // Se já passou a última data do ciclo, o que falta vira uma cobrança só.
-  const shares = upcoming.length > 0 ? splitCents(remaining, upcoming.length) : []
-  const perWeek = upcoming.length > 0 ? shares[0] : remaining
+  const shares = targets.length > 0 ? splitCents(remaining, targets.length) : []
+  const perWeek = targets.length > 0 ? shares[0] : remaining
+  const shareBySlot = new Map(targets.map((item, i) => [item.index, shares[i]]))
 
   const idealShares = splitCents(total, Math.max(dates.length, 1))
   const expectedByToday = dates.length === 0
@@ -95,15 +125,17 @@ export function buildWeeklyPlan(input: {
     : idealShares.slice(0, elapsed.length).reduce((sum, value) => sum.plus(value), new Decimal(0))
   const behind = Decimal.max(expectedByToday.minus(paid), 0)
 
-  let upcomingIndex = 0
-  const slots: WeeklySlot[] = dates.map(date => {
-    const key = toKey(date)
+  const slots: WeeklySlot[] = dates.map((date, index) => {
+    const key = keys[index]
+    const paidHere = paidBySlot.get(index)
+    const value = shareBySlot.get(index) ?? new Decimal(0)
+    if (paidHere && value.isZero()) return { date: key, suggested: '0', status: 'paid' as const, paid: paidHere.toFixed(2) }
     if (date < today) return { date: key, suggested: '0', status: 'past' as const }
-    const value = shares[upcomingIndex++] ?? new Decimal(0)
     return {
       date: key,
       suggested: value.toFixed(2),
       status: date.getTime() === today.getTime() ? 'today' as const : 'upcoming' as const,
+      ...(paidHere ? { paid: paidHere.toFixed(2) } : {}),
     }
   })
 
@@ -118,7 +150,7 @@ export function buildWeeklyPlan(input: {
     paid: paid.toFixed(2),
     remaining: remaining.toFixed(2),
     totalSlots: dates.length,
-    remainingSlots: upcoming.length,
+    remainingSlots: targets.length,
     perWeek: perWeek.toFixed(2),
     idealPerWeek: (idealShares[0] ?? new Decimal(0)).toFixed(2),
     expectedByToday: expectedByToday.toFixed(2),

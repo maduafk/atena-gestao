@@ -119,7 +119,14 @@ export async function getPeopleOverview(statementMonth: string): Promise<PersonO
         deadline: toKey(closing),
         deadlineCard: reference?.name ?? null,
         weekly: frequency === 'weekly'
-          ? buildWeeklyPlan({ total: monthTotal, paid, previousClosing, closing, weekday })
+          ? buildWeeklyPlan({
+              total: monthTotal,
+              paid,
+              previousClosing,
+              closing,
+              weekday,
+              payments: personPayments.map(payment => ({ date: toKey(payment.paymentDate), amount: payment.amount.toString() })),
+            })
           : null,
         totalOwed: totalOwed.toFixed(2),
         loanCount: personLoans.length,

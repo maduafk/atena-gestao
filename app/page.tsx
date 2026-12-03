@@ -196,7 +196,7 @@ async function DashboardContent({ month }: { month: string }) {
           </div>
           <ul className="divide-y divide-stone-100 dark:divide-neutral-800 border-t border-stone-100 dark:border-neutral-800">
             {people.map(person => {
-              const next = person.weekly?.slots.find(slot => slot.status !== 'past')
+              const next = person.weekly?.slots.find(slot => (slot.status === 'today' || slot.status === 'upcoming') && Number(slot.suggested) > 0)
               return (
                 <li key={person.personName} className="flex items-center gap-3 px-5 py-3">
                   <div className="h-9 w-9 shrink-0 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 flex items-center justify-center text-sm font-semibold">

@@ -52,6 +52,34 @@ test('depois do fechamento o que falta vira um valor só', () => {
   assert.equal(plan.perWeek, '150.00')
 })
 
+test('pagar no dia não baixa o valor das próximas semanas', () => {
+  // 880 em 4 quartas (18, 25, 2, 9) = 220 cada. Hoje é quarta 18/11 e já pagou os 220 de hoje.
+  const plan = buildWeeklyPlan({
+    total: '880', paid: '220', previousClosing: new Date(2026, 10, 11), closing, weekday: 3,
+    today: new Date(2026, 10, 18), payments: [{ date: '2026-11-18', amount: '220' }],
+  })
+  assert.equal(plan.remainingSlots, 3)
+  assert.equal(plan.perWeek, '220.00')
+  assert.equal(plan.slots[0].status, 'paid')
+  assert.deepEqual(plan.slots.slice(1).map(slot => slot.suggested), ['220.00', '220.00', '220.00'])
+})
+
+test('pagou adiantado na terça vale pela quarta; atrasado na quinta vale pela quarta que passou', () => {
+  const early = buildWeeklyPlan({
+    total: '880', paid: '220', previousClosing: new Date(2026, 10, 11), closing, weekday: 3,
+    today: new Date(2026, 10, 17), payments: [{ date: '2026-11-17', amount: '220' }],
+  })
+  assert.equal(early.slots[0].status, 'paid')
+  assert.equal(early.perWeek, '220.00')
+  const late = buildWeeklyPlan({
+    total: '880', paid: '220', previousClosing: new Date(2026, 10, 11), closing, weekday: 3,
+    today: new Date(2026, 10, 19), payments: [{ date: '2026-11-19', amount: '220' }],
+  })
+  assert.equal(late.slots[0].status, 'paid')
+  assert.equal(late.remainingSlots, 3)
+  assert.equal(late.perWeek, '220.00')
+})
+
 test('pago a mais não dá valor negativo', () => {
   const plan = buildWeeklyPlan({ total: '100', paid: '120', previousClosing, closing, weekday: 3, today: new Date(2026, 10, 20) })
   assert.equal(plan.remaining, '0.00')
