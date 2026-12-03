@@ -9,7 +9,7 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test lib/month-balance.test.ts lib/utils.test.ts lib/database-url.test.ts lib/weekly.test.ts lib/bank-import.test.ts lib/reconcile.test.ts",
+    "test": "tsx --test lib/month-balance.test.ts lib/utils.test.ts lib/database-url.test.ts lib/weekly.test.ts lib/bank-import.test.ts lib/reconcile.test.ts lib/telegram/parse.test.ts",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "prisma migrate deploy",

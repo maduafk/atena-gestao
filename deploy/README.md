@@ -9,6 +9,7 @@ conexão de saída até a Cloudflare, e o acesso de fora só chega ao app por el
 |----------|---------|----------|
 | `db`     | Postgres 17 com todos os dados | Não, só dentro do Docker |
 | `app`    | Cash.exe (Next.js) | Só em `127.0.0.1:3000`, para teste no próprio servidor |
+| `bot`    | Agiogato, o bot do Telegram (mesma imagem do app) | Não: só busca mensagens no Telegram |
 | `tunnel` | cloudflared | Conexão de saída para a Cloudflare |
 
 ## Primeira instalação
@@ -32,7 +33,8 @@ conexão de saída até a Cloudflare, e o acesso de fora só chega ao app por el
   `0 3 * * * /caminho/para/deploy/backup.sh >> /caminho/para/deploy/backups/backup.log 2>&1`
 - **Restaurar um backup:**
   `docker compose exec -T db pg_restore -U cash -d cash --clean --if-exists < backups/ARQUIVO.dump`
-- **Ver os logs:** `docker compose logs -f app`
+- **Ver os logs:** `docker compose logs -f app` (ou `bot`)
+- **Bot do Telegram:** a chave do @BotFather vai em `TELEGRAM_BOT_TOKEN` no `.env`. Trocou a chave? `docker compose up -d bot`.
 
 ## Segurança
 

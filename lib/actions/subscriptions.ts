@@ -7,6 +7,7 @@ import { Decimal } from '@prisma/client/runtime/library'
 import DecimalJS from 'decimal.js'
 import { addMonths, formatStatementMonth, getStatementMonthForPurchase, parseLocalDate, parseStatementMonth } from '@/lib/utils'
 import { descriptionKey } from '@/lib/categorize'
+import { syncSubscriptionsFor } from '@/lib/sync-data'
 import { sanitizeDescription, validateUUID } from '@/lib/security'
 
 export interface SubscriptionData {
@@ -51,106 +52,7 @@ function chargeDate(month: Date, billingDay: number) {
 export async function syncSubscriptions() {
   const session = await verifySession()
   if (!session) return
-  const userId = session.userId
-
-  const subscriptions = await prisma.subscription.findMany({ where: { userId } })
-  if (subscriptions.length === 0) return
-
-  const today = new Date()
-  const currentMonth = new Date(today.getFullYear(), today.getMonth(), 1)
-  const cards = await prisma.card.findMany({ where: { userId }, select: { id: true, closingDay: true } })
-  const cardById = new Map(cards.map(card => [card.id, card]))
-
-  const earliest = subscriptions.reduce((min, sub) => (sub.startMonth < min ? sub.startMonth : min), currentMonth)
-  const rangeStart = new Date(earliest.getUTCFullYear(), earliest.getUTCMonth(), 1)
-  const rangeEnd = addMonths(currentMonth, 1)
-
-  const [purchases, debits] = await Promise.all([
-    prisma.cardPurchase.findMany({
-      where: { userId, purchaseDate: { gte: rangeStart, lt: rangeEnd }, installments: 1 },
-      select: { id: true, cardId: true, description: true, amountTotal: true, purchaseDate: true, subscriptionId: true },
-    }),
-    prisma.debitTransaction.findMany({
-      where: { userId, date: { gte: rangeStart, lt: rangeEnd } },
-      select: { id: true, description: true, amount: true, date: true, subscriptionId: true },
-    }),
-  ])
-
-  for (const sub of subscriptions) {
-    const card = sub.cardId ? cardById.get(sub.cardId) : null
-    if (sub.cardId && !card) continue // cartão foi apagado
-
-    const subKey = descriptionKey(sub.name)
-    let month = new Date(sub.startMonth.getUTCFullYear(), sub.startMonth.getUTCMonth(), 1)
-    let guard = 0
-    while (month <= currentMonth && guard++ < 60) {
-      const date = chargeDate(month, sub.billingDay)
-      const monthKey = formatStatementMonth(month)
-      if (sub.canceledAt && toKey(date) > toKey(sub.canceledAt)) break
-
-      if (card) {
-        const sameMonth = purchases.filter(item => item.cardId === card.id && toKey(item.purchaseDate).slice(0, 7) === monthKey)
-        const already = sameMonth.find(item => item.subscriptionId === sub.id)
-        if (!already) {
-          const manual = sameMonth.find(item =>
-            !item.subscriptionId &&
-            descriptionKey(item.description) === subKey &&
-            new DecimalJS(item.amountTotal.toString()).equals(sub.amount.toString())
-          )
-          if (manual) {
-            await prisma.cardPurchase.update({ where: { id: manual.id }, data: { subscriptionId: sub.id } })
-            manual.subscriptionId = sub.id
-          } else {
-            const statementMonth = getStatementMonthForPurchase(date, card.closingDay)
-            const currentStatement = getStatementMonthForPurchase(today, card.closingDay)
-            const created = await prisma.cardPurchase.create({
-              data: {
-                userId,
-                cardId: card.id,
-                description: sub.name,
-                category: sub.category,
-                amountTotal: sub.amount,
-                purchaseDate: date,
-                installments: 1,
-                subscriptionId: sub.id,
-                cardInstallments: {
-                  create: {
-                    userId,
-                    cardId: card.id,
-                    installmentNumber: 1,
-                    amount: sub.amount,
-                    statementMonth,
-                    status: statementMonth < currentStatement ? 'paid' : 'open',
-                  },
-                },
-              },
-            })
-            purchases.push({ id: created.id, cardId: card.id, description: sub.name, amountTotal: sub.amount, purchaseDate: date, subscriptionId: sub.id })
-          }
-        }
-      } else {
-        const sameMonth = debits.filter(item => toKey(item.date).slice(0, 7) === monthKey)
-        const already = sameMonth.find(item => item.subscriptionId === sub.id)
-        if (!already) {
-          const manual = sameMonth.find(item =>
-            !item.subscriptionId &&
-            descriptionKey(item.description) === subKey &&
-            new DecimalJS(item.amount.toString()).equals(sub.amount.toString())
-          )
-          if (manual) {
-            await prisma.debitTransaction.update({ where: { id: manual.id }, data: { subscriptionId: sub.id } })
-            manual.subscriptionId = sub.id
-          } else {
-            const created = await prisma.debitTransaction.create({
-              data: { userId, description: sub.name, category: sub.category, amount: sub.amount, date, subscriptionId: sub.id },
-            })
-            debits.push({ id: created.id, description: sub.name, amount: sub.amount, date, subscriptionId: sub.id })
-          }
-        }
-      }
-      month = addMonths(month, 1)
-    }
-  }
+  await syncSubscriptionsFor(session.userId)
 }
 
 export async function getSubscriptions(): Promise<{ subscriptions: SubscriptionData[]; suggestions: SubscriptionSuggestion[] }> {

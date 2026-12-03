@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
+import TelegramConnect from '@/components/TelegramConnect'
 import { getUserSettings, updateUserSettings, UserSettingsData } from '@/lib/actions/settings'
 import { getCurrentSession, logout } from '@/lib/actions/auth'
 
@@ -142,6 +143,8 @@ export default function SettingsPage() {
             <p className="mt-3 text-sm text-rose-600 dark:text-rose-400">{saveError}</p>
           )}
         </Card>
+
+        <TelegramConnect />
 
         <Card title="Conta" subtitle="Informações da sua conta" className="mt-6">
           <div className="space-y-4">

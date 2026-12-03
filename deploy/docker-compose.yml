@@ -24,6 +24,7 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+    image: cash-exe-app:latest
     restart: unless-stopped
     depends_on:
       db:
@@ -37,6 +38,25 @@ services:
     # Só para testar no próprio servidor (http://127.0.0.1:3000). Não abre para a rede.
     ports:
       - "127.0.0.1:3000:3000"
+
+  # Agiogato, o bot do Telegram. Usa a mesma imagem do app e busca as mensagens no Telegram
+  # (long polling): não abre porta nenhuma. Sem TELEGRAM_BOT_TOKEN no .env ele fica parado.
+  bot:
+    image: cash-exe-app:latest
+    pull_policy: never
+    restart: unless-stopped
+    command: ["node_modules/.bin/tsx", "bot/main.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://cash:${POSTGRES_PASSWORD}@db:5432/cash?connection_limit=3
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      APP_URL: ${APP_URL:-}
+      TZ: UTC
+    networks: [internal]
 
   tunnel:
     image: cloudflare/cloudflared:latest

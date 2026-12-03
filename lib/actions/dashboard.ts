@@ -6,7 +6,7 @@ import { getMonthCharges } from '@/lib/actions/charges'
 import { generateRecurringForMonth } from '@/lib/actions/recurring'
 import { formatCurrency, parseStatementMonth, getClosingDate, getDueDate, formatStatementMonth, getCurrentStatementMonthForCard } from '@/lib/utils'
 import DecimalJS from 'decimal.js'
-import { runBalance, MonthFlow, BalanceResult } from '@/lib/month-balance'
+import { getBalanceFor as getBalance } from '@/lib/balance-data'
 import { getLoanBalances } from '@/lib/loan-balance'
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
@@ -74,57 +74,6 @@ export interface ActivityItem {
   cardName?: string
 }
 
-/**
- * Saldo até o fim do mês informado: dinheiro na conta menos o que falta pagar das faturas.
- * Fatura paga sem receita anotada para cobrir vira "entrou para pagar a fatura" (ver lib/month-balance).
- */
-async function getBalance(userId: string, statementMonth: string): Promise<BalanceResult> {
-  const nextMonth = parseStatementMonth(statementMonth)
-  nextMonth.setMonth(nextMonth.getMonth() + 1)
-
-  const [incomes, debits, payments, installments] = await Promise.all([
-    prisma.incomeTransaction.findMany({ where: { userId, date: { lt: nextMonth } }, select: { date: true, amount: true } }),
-    prisma.debitTransaction.findMany({ where: { userId, date: { lt: nextMonth } }, select: { date: true, amount: true } }),
-    prisma.cardPayment.groupBy({ by: ['cardId', 'statementMonth'], where: { userId, statementMonth: { lt: nextMonth } }, _sum: { amount: true } }),
-    prisma.cardInstallment.groupBy({ by: ['cardId', 'statementMonth'], where: { userId, statementMonth: { lt: nextMonth } }, _sum: { amount: true } }),
-  ])
-
-  const key = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
-  const flows = new Map<string, MonthFlow>()
-  const flowFor = (k: string) => {
-    let flow = flows.get(k)
-    if (!flow) {
-      flow = { key: k, income: new DecimalJS(0), debit: new DecimalJS(0), payments: new DecimalJS(0), open: new DecimalJS(0) }
-      flows.set(k, flow)
-    }
-    return flow
-  }
-
-  for (const income of incomes) {
-    const flow = flowFor(key(income.date))
-    flow.income = flow.income.plus(income.amount.toString())
-  }
-  for (const debit of debits) {
-    const flow = flowFor(key(debit.date))
-    flow.debit = flow.debit.plus(debit.amount.toString())
-  }
-  const paidByStatement = new Map<string, DecimalJS>()
-  for (const payment of payments) {
-    const amount = new DecimalJS(payment._sum.amount?.toString() || '0')
-    const flow = flowFor(key(payment.statementMonth))
-    flow.payments = flow.payments.plus(amount)
-    paidByStatement.set(`${payment.cardId}:${key(payment.statementMonth)}`, amount)
-  }
-  for (const group of installments) {
-    const k = key(group.statementMonth)
-    const total = new DecimalJS(group._sum.amount?.toString() || '0')
-    const paid = paidByStatement.get(`${group.cardId}:${k}`) || new DecimalJS(0)
-    const flow = flowFor(k)
-    flow.open = flow.open.plus(DecimalJS.max(total.minus(paid), 0))
-  }
-
-  return runBalance(Array.from(flows.values()), statementMonth)
-}
 
 export async function getDashboardData(statementMonth: string): Promise<DashboardData> {
   const session = await verifySession()

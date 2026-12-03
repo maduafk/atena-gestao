@@ -36,6 +36,7 @@ model User {
   personPayments         PersonPayment[]
   subscriptions          Subscription[]
   autopaySkips           StatementAutopaySkip[]
+  telegramLink           TelegramLink?
 
   @@map("users")
 }
@@ -410,4 +411,22 @@ model PersonLink {
   @@index([invitedEmail])
   @@index([linkedUserId])
   @@map("person_links")
+}
+
+/// Conta ligada a uma conversa com o bot do Telegram. O código de ligação fica só como hash.
+model TelegramLink {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @unique @map("user_id") @db.Uuid
+  chatId             BigInt?   @unique @map("chat_id")
+  telegramName       String?   @map("telegram_name")
+  linkTokenHash      String?   @unique @map("link_token_hash")
+  linkTokenExpiresAt DateTime? @map("link_token_expires_at")
+  linkedAt           DateTime? @map("linked_at")
+  reminders          Boolean   @default(true)
+  lastReminderOn     String?   @map("last_reminder_on") // YYYY-MM-DD (horário de Brasília)
+  pending            Json? // lançamento esperando confirmação
+  createdAt          DateTime  @default(now()) @map("created_at")
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("telegram_links")
 }

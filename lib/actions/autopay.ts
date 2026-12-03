@@ -7,7 +7,7 @@ import { Decimal } from '@prisma/client/runtime/library'
 import DecimalJS from 'decimal.js'
 import { allocatePayment, removePayment } from '@/lib/payment-allocation'
 import { AUTO_CONFIRMED_METHOD, AUTO_PAYMENT_METHOD, AUTOPAY_NOTICE_DAYS } from '@/lib/autopay-constants'
-import { getDueDate } from '@/lib/utils'
+import { syncAutoPaidStatementsFor } from '@/lib/sync-data'
 
 // Faturas vencidas que ficaram em aberto viram "pagas" sozinhas, para o limite do cartão
 // não ficar acumulando meses antigos. Por alguns dias aparece um aviso para dizer se não pagou.
@@ -35,61 +35,7 @@ function parseLoan(description: string) {
 export async function syncAutoPaidStatements() {
   const session = await verifySession()
   if (!session) return
-  const userId = session.userId
-
-  const settings = await prisma.userSettings.findUnique({ where: { userId }, select: { autoPayStatements: true } })
-  if (settings && !settings.autoPayStatements) return
-
-  const groups = await prisma.cardInstallment.groupBy({
-    by: ['cardId', 'statementMonth'],
-    where: { userId, status: 'open' },
-  })
-  if (groups.length === 0) return
-
-  const [cards, skips] = await Promise.all([
-    prisma.card.findMany({ where: { userId }, select: { id: true, closingDay: true, dueDay: true } }),
-    prisma.statementAutopaySkip.findMany({ where: { userId }, select: { cardId: true, statementMonth: true } }),
-  ])
-  const cardById = new Map(cards.map(card => [card.id, card]))
-  const skipped = new Set(skips.map(skip => `${skip.cardId}:${monthKey(skip.statementMonth)}`))
-  const today = startOfToday()
-
-  for (const group of groups) {
-    const card = cardById.get(group.cardId)
-    if (!card || skipped.has(`${group.cardId}:${monthKey(group.statementMonth)}`)) continue
-    const dueDate = getDueDate(localMonth(group.statementMonth), card.closingDay, card.dueDay)
-    if (dueDate >= today) continue // ainda não venceu (o dia do vencimento conta como em dia)
-
-    await prisma.$transaction(async (tx) => {
-      // Uma fatura por vez: se duas telas abrirem juntas, só uma cria o pagamento.
-      await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtext(${`autopay:${group.cardId}`}))) AS lock`
-
-      const skip = await tx.statementAutopaySkip.findUnique({
-        where: { cardId_statementMonth: { cardId: group.cardId, statementMonth: group.statementMonth } },
-      })
-      if (skip) return
-
-      const [installmentsAgg, paymentsAgg] = await Promise.all([
-        tx.cardInstallment.aggregate({ where: { userId, cardId: group.cardId, statementMonth: group.statementMonth }, _sum: { amount: true } }),
-        tx.cardPayment.aggregate({ where: { userId, cardId: group.cardId, statementMonth: group.statementMonth }, _sum: { amount: true } }),
-      ])
-      const open = new DecimalJS(installmentsAgg._sum.amount?.toString() || '0').minus(paymentsAgg._sum.amount?.toString() || '0')
-      if (open.lessThan(0.01)) return
-
-      const payment = await tx.cardPayment.create({
-        data: {
-          userId,
-          cardId: group.cardId,
-          statementMonth: group.statementMonth,
-          paymentDate: dueDate,
-          amount: new Decimal(open.toFixed(2)),
-          method: AUTO_PAYMENT_METHOD,
-          note: 'Marcada como paga automaticamente depois do vencimento',
-        },
-      })
-      await allocatePayment(tx, { userId, cardId: group.cardId, statementMonth: group.statementMonth, paymentId: payment.id, amount: open })
-    })
-  }
+  await syncAutoPaidStatementsFor(session.userId)
 }
 
 export interface AutoPayItem {
