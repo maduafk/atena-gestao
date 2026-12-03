@@ -8,22 +8,25 @@ body {
 
 .app-shell {
   min-height: 100vh;
-  background-color: #ededea;
+  background-color: #f4f4f0;
   color: #141414;
-  /* pontinhos bem leves no fundo, como papel quadriculado */
-  background-image: radial-gradient(rgb(20 20 20 / 0.07) 1px, transparent 1px);
-  background-size: 18px 18px;
+  /* brilho verde bem leve no topo */
+  background-image: radial-gradient(1100px 520px at 12% -8%, rgb(126 217 87 / 0.13), transparent 62%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 
 .dark .app-shell {
-  background-color: #0e0f0d;
+  background-color: #0a0b09;
   color: #f2f3ef;
-  background-image: radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-image: radial-gradient(1100px 520px at 12% -8%, rgb(126 217 87 / 0.07), transparent 62%);
 }
 
-/* Sombra dura no escuro: preta e um pouco maior para aparecer */
-.dark .shadow-soft { box-shadow: 3px 3px 0 0 #000; }
-.dark .shadow-soft-lg { box-shadow: 6px 6px 0 0 #000; }
+/* No escuro a sombra vira só profundidade, com um filete de luz em cima */
+.dark .shadow-soft { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 8px 24px -14px rgb(0 0 0 / 0.7); }
+.dark .shadow-soft-lg { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 24px 48px -20px rgb(0 0 0 / 0.8); }
+
+body { font-feature-settings: 'cv11', 'ss01'; }
 
 ::selection { background: #7ed957; color: #141414; }
 
@@ -65,11 +68,11 @@ html.dark {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #b9b9b2;
+  background: #cfcfc8;
   border-radius: 999px;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background: #3f3f46;
+  background: #2e302c;
 }
 
 /* Campo numérico sem setinhas */
@@ -88,24 +91,24 @@ input[type="number"] {
     @apply w-full text-sm;
   }
   .table-clean thead th {
-    @apply py-2.5 px-3 text-left font-mono text-[11px] font-medium uppercase tracking-wider text-stone-500 dark:text-stone-400 border-b-2 border-ink/80 dark:border-neutral-700;
+    @apply py-2.5 px-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-stone-500 dark:text-stone-400 bg-stone-50/80 dark:bg-white/[0.02] border-b border-black/[0.06] dark:border-white/[0.06] first:rounded-l-lg last:rounded-r-lg;
   }
   .table-clean tbody td {
-    @apply py-3 px-3 border-b border-stone-100 dark:border-neutral-800/70 text-stone-700 dark:text-stone-200;
+    @apply py-3 px-3 border-b border-black/[0.045] dark:border-white/[0.05] text-stone-700 dark:text-stone-200;
   }
   .table-clean tbody tr:hover td {
-    @apply bg-primary-50/70 dark:bg-primary-950/30;
+    @apply bg-stone-50 dark:bg-white/[0.025];
   }
   .table-clean tfoot td {
-    @apply py-3 px-3 font-display font-semibold tabular-nums text-stone-900 dark:text-stone-100 border-t-2 border-ink/80 dark:border-neutral-700;
+    @apply py-3 px-3 font-display font-semibold tabular-nums text-stone-900 dark:text-stone-100 border-t border-black/10 dark:border-white/10;
   }
 
   .field {
-    @apply block w-full rounded-xl border-2 border-stone-300 dark:border-neutral-700 px-3.5 py-2.5 text-sm
+    @apply block w-full rounded-xl border border-black/[0.1] dark:border-white/[0.1] px-3.5 py-2.5 text-sm
       text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500
-      bg-white dark:bg-neutral-900
-      hover:border-stone-400 dark:hover:border-neutral-600
-      focus:border-ink dark:focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-400/40
+      bg-white dark:bg-white/[0.03] shadow-[0_1px_2px_rgb(20_20_20/0.04)]
+      hover:border-black/20 dark:hover:border-white/20
+      focus:border-primary-500 dark:focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-400/25
       disabled:bg-stone-50 dark:disabled:bg-neutral-900 disabled:cursor-not-allowed;
   }
 
@@ -113,27 +116,27 @@ input[type="number"] {
     @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium;
   }
 
-  /* Caixa padrão: branca, contorno preto e sombra dura */
+  /* Caixa padrão: superfície branca, filete fino e sombra suave */
   .panel {
-    @apply rounded-2xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 shadow-soft;
+    @apply rounded-2xl bg-white dark:bg-[#131512] border border-black/[0.06] dark:border-white/[0.06] shadow-soft;
   }
   /* Rótulo pequeno em cima de números e seções */
   .eyebrow {
-    @apply font-mono text-[11px] font-medium uppercase tracking-wider text-stone-500 dark:text-stone-400;
+    @apply font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-stone-500 dark:text-stone-400;
   }
   /* Números grandes */
   .figure {
-    @apply font-display font-semibold tracking-tight tabular-nums;
+    @apply font-display font-semibold tracking-[-0.02em] tabular-nums;
   }
   /* Grupo de abas/segmentos */
   .segmented {
-    @apply inline-flex rounded-xl border-2 border-ink dark:border-neutral-700 bg-white dark:bg-neutral-900 p-1 text-sm;
+    @apply inline-flex rounded-xl bg-black/[0.045] dark:bg-white/[0.05] p-1 text-sm;
   }
   .segmented > * {
-    @apply px-3 py-1.5 rounded-lg font-medium text-stone-600 dark:text-stone-400;
+    @apply px-3 py-1.5 rounded-lg font-medium text-stone-600 dark:text-stone-400 hover:text-ink dark:hover:text-stone-100;
   }
   .segmented > [aria-selected="true"], .segmented > [aria-current="page"], .segmented > .is-active {
-    @apply bg-ink text-white dark:bg-primary-400 dark:text-ink;
+    @apply bg-white text-ink shadow-soft dark:bg-white/[0.1] dark:text-white;
   }
 
   /* Planilha: linhas mais baixas, grade leve, como numa planilha de verdade */
@@ -156,10 +159,10 @@ input[type="number"] {
   }
 
   .page-title {
-    @apply font-display text-[1.7rem] sm:text-4xl font-bold tracking-tight text-ink dark:text-stone-50;
+    @apply font-display text-[1.75rem] sm:text-[2.15rem] font-semibold tracking-[-0.03em] leading-tight text-ink dark:text-stone-50;
   }
   .page-subtitle {
-    @apply mt-1.5 text-sm text-stone-600 dark:text-stone-400 max-w-2xl;
+    @apply mt-1.5 text-[0.9rem] text-stone-500 dark:text-stone-400 max-w-2xl;
   }
 }
 
@@ -202,11 +205,15 @@ input[type="number"] {
 .stagger-children > *:nth-child(6) { animation-delay: 200ms; }
 
 .hover-lift {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .hover-lift:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 0 rgb(20 20 20);
+  transform: translateY(-2px);
+  box-shadow: 0 1px 2px rgb(20 20 20 / 0.05), 0 18px 40px -18px rgb(20 20 20 / 0.3);
+}
+.dark .hover-lift:hover {
+  border-color: rgb(255 255 255 / 0.12);
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.9);
 }
 
 @media (prefers-reduced-motion: reduce) {

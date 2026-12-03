@@ -35,7 +35,7 @@ export default function Modal({ isOpen, onClose, title, children, footer, size =
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-ink/60 backdrop-blur-[2px] animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/40 dark:bg-black/60 backdrop-blur-sm animate-fade-in"
       onMouseDown={(e) => {
         if (e.target === overlayRef.current) onClose()
       }}
@@ -43,14 +43,14 @@ export default function Modal({ isOpen, onClose, title, children, footer, size =
       aria-modal="true"
       aria-label={title || undefined}
     >
-      <div className={`bg-white dark:bg-neutral-900 w-full ${size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[92vh] sm:max-h-[88vh] rounded-t-3xl sm:rounded-2xl shadow-soft-lg overflow-hidden flex flex-col animate-sheet-up border-2 border-ink dark:border-neutral-700`}>
+      <div className={`bg-white dark:bg-[#151714] w-full ${size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[92vh] sm:max-h-[88vh] rounded-t-3xl sm:rounded-2xl shadow-soft-lg overflow-hidden flex flex-col animate-sheet-up border border-black/[0.06] dark:border-white/[0.08]`}>
         <div className="sm:hidden mx-auto mt-2.5 h-1 w-10 rounded-full bg-stone-300 dark:bg-neutral-700" />
         <div className="flex items-center justify-between px-5 pt-3 sm:pt-4 pb-3">
-          <h2 className="font-display text-lg font-bold text-ink dark:text-stone-100">{title}</h2>
+          <h2 className="font-display text-lg font-semibold tracking-[-0.01em] text-ink dark:text-stone-100">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 -mr-1.5 rounded-lg text-stone-500 hover:bg-stone-100 dark:hover:bg-neutral-800"
+            className="p-1.5 -mr-1.5 rounded-lg text-stone-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.07]"
             aria-label="Fechar"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -60,7 +60,7 @@ export default function Modal({ isOpen, onClose, title, children, footer, size =
         </div>
         <div className="px-5 pb-5 overflow-y-auto flex-1">{children}</div>
         {footer && (
-          <div className="px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 border-t-2 border-ink dark:border-neutral-700 bg-paper dark:bg-neutral-950/60 flex justify-end gap-2">
+          <div className="px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-black/[0.06] dark:border-white/[0.06] bg-stone-50/80 dark:bg-white/[0.02] flex justify-end gap-2">
             {footer}
           </div>
         )}

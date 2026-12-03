@@ -27,10 +27,10 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
             <p className="text-sm text-stone-500 dark:text-stone-400">Receitas, débito e faturas já lançadas, mês a mês.</p>
           </div>
           <div className="flex gap-2">
-            <Link href={`/reports?year=${year - 1}`} className="px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 text-sm">
+            <Link href={`/reports?year=${year - 1}`} className="px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-black/[0.07] dark:border-white/[0.07] text-sm">
               {year - 1}
             </Link>
-            <Link href={`/reports?year=${year + 1}`} className="px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 text-sm">
+            <Link href={`/reports?year=${year + 1}`} className="px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-black/[0.07] dark:border-white/[0.07] text-sm">
               {year + 1}
             </Link>
           </div>

@@ -312,14 +312,15 @@ export default function CardDetailPage() {
         )}
 
         {/* Current Month Banner */}
-        <div className="bg-primary-400 text-ink border-2 border-ink dark:border-neutral-950 shadow-soft rounded-2xl p-4 mb-6 flex items-center justify-between gap-3">
+        <div className="relative isolate overflow-hidden bg-ink text-white ring-1 ring-white/[0.06] shadow-soft-lg rounded-2xl p-4 sm:p-5 mb-6 flex items-center justify-between gap-3">
+          <div aria-hidden="true" className="pointer-events-none absolute -top-20 -left-10 -z-10 h-48 w-48 rounded-full bg-primary-400/20 blur-3xl" />
           <div className="min-w-0">
-            <p className="eyebrow !text-ink/70">Visualizando fatura de</p>
-            <p className="font-display text-xl sm:text-2xl font-bold first-letter:uppercase">{displayMonth}</p>
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/55">Visualizando fatura de</p>
+            <p className="mt-0.5 font-display text-xl sm:text-2xl font-semibold tracking-[-0.02em] first-letter:uppercase">{displayMonth}</p>
           </div>
-          <div className="text-right shrink-0 rounded-xl bg-ink text-primary-400 px-3 py-2">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-primary-200/80">Vencimento</p>
-            <p className="font-display text-base sm:text-lg font-bold tabular-nums">{formatDateDisplay(dueDate)}</p>
+          <div className="text-right shrink-0 rounded-xl bg-primary-400 text-ink px-3 py-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-ink/60">Vencimento</p>
+            <p className="font-display text-base sm:text-lg font-semibold tabular-nums">{formatDateDisplay(dueDate)}</p>
           </div>
         </div>
 

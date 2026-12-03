@@ -375,7 +375,7 @@ export default function BillReconcile({ cards }: { cards: CardOption[] }) {
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl border-2 border-ink dark:border-neutral-700 bg-white dark:bg-neutral-900 p-1 text-sm" role="tablist">
+            <div className="inline-flex rounded-xl bg-black/[0.045] dark:bg-white/[0.05] p-1 text-sm" role="tablist">
               {([
                 ['summary', 'Resumo'],
                 ['loans', `Empréstimos (${loans.length})`],
@@ -387,7 +387,7 @@ export default function BillReconcile({ cards }: { cards: CardOption[] }) {
                   role="tab"
                   aria-selected={tab === value}
                   onClick={() => setTab(value)}
-                  className={`px-3 py-1.5 rounded-lg font-medium ${tab === value ? 'bg-ink text-white dark:bg-primary-400 dark:text-ink' : 'text-stone-500 dark:text-stone-400'}`}
+                  className={`px-3 py-1.5 rounded-lg font-medium ${tab === value ? 'bg-white text-ink shadow-soft dark:bg-white/[0.1] dark:text-white' : 'text-stone-500 dark:text-stone-400'}`}
                 >
                   {label}
                 </button>

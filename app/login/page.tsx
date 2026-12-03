@@ -110,19 +110,35 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-md animate-fade-in">
-        <div className="bg-white dark:bg-neutral-900 rounded-3xl shadow-soft-lg border-2 border-ink dark:border-neutral-700 p-8">
-          {/* Logo */}
-          <div className="text-center mb-8">
+    <div className="min-h-screen flex items-center justify-center px-4 py-8 sm:py-12">
+      <div className="w-full max-w-[60rem] animate-fade-in">
+        <div className="grid lg:grid-cols-[1.1fr_1fr] overflow-hidden rounded-[1.75rem] bg-white dark:bg-[#131512] border border-black/[0.06] dark:border-white/[0.07] shadow-soft-lg">
+          {/* Marca: a logo com o mesmo cinza do fundo dela, sem emenda */}
+          <div className="relative flex flex-col items-center justify-center bg-[#ebebeb] px-6 pt-8 pb-6 lg:p-12">
             <h1 className="sr-only">Cash.exe</h1>
-            <img src="/brand/logo-full.png" alt="Cash.exe" className="mx-auto w-56 h-auto dark:hidden" />
-            <div className="hidden dark:flex flex-col items-center gap-3">
-              <img src="/brand/icon.png" alt="" className="w-28 h-28 -rotate-6" />
-              <img src="/brand/wordmark-white.png" alt="Cash.exe" className="h-9 w-auto" />
-            </div>
-            <p className="mt-4 font-mono text-xs font-medium uppercase tracking-wider text-stone-500 dark:text-stone-400">seu dinheiro, sem voar embora</p>
+            <img src="/brand/logo-login.png" alt="Cash.exe" width={900} height={628} className="w-full max-w-[17rem] sm:max-w-[20rem] lg:max-w-[26rem] h-auto" />
+            <p className="mt-2 lg:mt-6 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-stone-500">seu dinheiro, sem voar embora</p>
+            <ul className="hidden lg:grid mt-10 w-full max-w-sm gap-2.5 text-sm text-stone-600">
+              {['Faturas, débito e receitas num lugar só', 'Importa o extrato e a fatura do banco', 'Cobra quem usou seu cartão, por semana ou mês'].map(text => (
+                <li key={text} className="flex items-center gap-2.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-primary-400" aria-hidden="true">
+                    <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ul>
           </div>
+
+          <div className="p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
+            <div className="mb-7">
+              <p className="font-display text-[1.75rem] font-semibold tracking-[-0.03em] text-ink dark:text-stone-50">
+                {step === 'credentials' ? 'Entrar' : 'Confirme que é você'}
+              </p>
+              <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                {step === 'credentials' ? 'Bem-vindo de volta. Use seu email e senha.' : 'Mandamos um código de 6 dígitos para o seu email.'}
+              </p>
+            </div>
 
           {step === 'credentials' ? (
             /* Etapa 1: Email e Senha */
@@ -148,24 +164,18 @@ export default function LoginPage() {
               />
 
               {error && (
-                <div className="bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 text-sm p-4 rounded-xl border border-rose-200 dark:border-rose-800/30">
+                <div className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-sm p-3 rounded-xl ring-1 ring-inset ring-rose-500/20">
                   {error}
                 </div>
               )}
 
-              <Button type="submit" className="w-full" loading={loading}>
+              <Button type="submit" size="lg" className="w-full" loading={loading}>
                 Continuar
               </Button>
             </form>
           ) : (
             /* Etapa 2: Código de Verificação */
             <form onSubmit={handleCodeSubmit} className="space-y-5">
-              <div className="text-center mb-4">
-                <p className="text-stone-600 dark:text-stone-400 text-sm">
-                  Digite o código de 6 dígitos enviado para seu email
-                </p>
-              </div>
-
               <div>
                 <label htmlFor="code" className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-2">
                   Código de verificação
@@ -178,7 +188,7 @@ export default function LoginPage() {
                   maxLength={6}
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                  className="w-full px-4 py-3 text-center text-2xl font-mono tracking-[0.5em] rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-stone-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="field !py-3.5 text-center !text-2xl font-mono tracking-[0.5em]"
                   placeholder="000000"
                   required
                   autoFocus
@@ -186,13 +196,13 @@ export default function LoginPage() {
               </div>
 
               {success && (
-                <div className="bg-green-50 dark:bg-green-900/50 text-green-600 dark:text-green-300 text-sm p-3 rounded-lg">
+                <div className="bg-primary-50 dark:bg-primary-950/40 text-primary-800 dark:text-primary-300 text-sm p-3 rounded-xl ring-1 ring-inset ring-primary-500/20">
                   {success}
                 </div>
               )}
 
               {error && (
-                <div className="bg-red-50 dark:bg-red-900/50 text-red-600 dark:text-red-300 text-sm p-3 rounded-lg">
+                <div className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-sm p-3 rounded-xl ring-1 ring-inset ring-rose-500/20">
                   {error}
                 </div>
               )}
@@ -225,6 +235,7 @@ export default function LoginPage() {
               </div>
             </form>
           )}
+          </div>
         </div>
       </div>
     </div>

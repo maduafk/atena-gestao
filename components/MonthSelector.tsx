@@ -42,11 +42,11 @@ export default function MonthSelector({ currentMonth }: MonthSelectorProps) {
   }
 
   return (
-    <div className="panel flex items-center gap-1 p-1">
+    <div className="panel flex items-center justify-between gap-1 p-1">
       <button
         type="button"
         onClick={goToPreviousMonth}
-        className="p-2 hover:bg-primary-100 dark:hover:bg-neutral-800 rounded-xl active:scale-95"
+        className="p-2 hover:bg-black/[0.05] dark:hover:bg-white/[0.07] rounded-xl active:scale-95"
         aria-label="Mês anterior"
       >
         <svg className="w-5 h-5 text-ink dark:text-stone-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -58,7 +58,7 @@ export default function MonthSelector({ currentMonth }: MonthSelectorProps) {
         type="button"
         onClick={goToCurrentMonth}
         title="Voltar para o mês atual"
-        className="px-3 py-2 font-display text-sm font-semibold first-letter:uppercase text-ink dark:text-stone-100 hover:bg-primary-100 dark:hover:bg-neutral-800 rounded-xl min-w-[150px]"
+        className="px-3 py-2 font-display text-sm font-semibold first-letter:uppercase text-ink dark:text-stone-100 hover:bg-black/[0.05] dark:hover:bg-white/[0.07] rounded-xl min-w-[150px] flex-1 text-center"
       >
         {formatMonthDisplay(currentDate)}
       </button>
@@ -66,7 +66,7 @@ export default function MonthSelector({ currentMonth }: MonthSelectorProps) {
       <button
         type="button"
         onClick={goToNextMonth}
-        className="p-2 hover:bg-primary-100 dark:hover:bg-neutral-800 rounded-xl active:scale-95"
+        className="p-2 hover:bg-black/[0.05] dark:hover:bg-white/[0.07] rounded-xl active:scale-95"
         aria-label="Próximo mês"
       >
         <svg className="w-5 h-5 text-ink dark:text-stone-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">

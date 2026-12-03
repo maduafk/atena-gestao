@@ -62,7 +62,7 @@ export default function PeopleBoard({ month, people }: { month: string; people: 
 
 function Summary({ label, value, tone = 'text-stone-900 dark:text-stone-50', hint }: { label: string; value: string; tone?: string; hint?: string }) {
   return (
-    <div className="rounded-2xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 p-4 shadow-soft">
+    <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-black/[0.07] dark:border-white/[0.07] p-4 shadow-soft">
       <p className="eyebrow">{label}</p>
       <p className={`mt-1 text-xl sm:text-2xl figure ${tone}`}>{value}</p>
       {hint && <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">{hint}</p>}
@@ -173,7 +173,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
 
         {/* Como paga */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border-2 border-ink dark:border-neutral-700 bg-white dark:bg-neutral-900 p-1 text-sm">
+          <div className="inline-flex rounded-xl bg-black/[0.045] dark:bg-white/[0.05] p-1 text-sm">
             {(['monthly', 'weekly'] as const).map(option => (
               <button
                 key={option}
@@ -182,7 +182,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
                 onClick={() => option !== person.frequency && changePlan(option)}
                 className={`px-3 py-1.5 rounded-lg font-medium ${
                   person.frequency === option
-                    ? 'bg-ink text-white dark:bg-primary-400 dark:text-ink'
+                    ? 'bg-white text-ink shadow-soft dark:bg-white/[0.1] dark:text-white'
                     : 'text-stone-500 dark:text-stone-400'
                 }`}
               >

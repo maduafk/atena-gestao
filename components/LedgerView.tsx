@@ -258,9 +258,9 @@ export default function LedgerView({ ledger, month, period, includeLoans }: {
     <div className="space-y-4">
       {/* Período */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-xl border-2 border-ink dark:border-neutral-700 bg-white dark:bg-neutral-900 p-1 text-sm">
+        <div className="inline-flex rounded-xl bg-black/[0.045] dark:bg-white/[0.05] p-1 text-sm">
           {PERIODS.map(value => (
-            <Link key={value} href={href({ period: String(value) })} className={`px-3 py-1.5 rounded-lg font-medium ${period === value ? 'bg-ink text-white dark:bg-primary-400 dark:text-ink' : 'text-stone-500 dark:text-stone-400'}`}>
+            <Link key={value} href={href({ period: String(value) })} className={`px-3 py-1.5 rounded-lg font-medium ${period === value ? 'bg-white text-ink shadow-soft dark:bg-white/[0.1] dark:text-white' : 'text-stone-500 dark:text-stone-400'}`}>
               {value === 1 ? '1 mês' : `${value} meses`}
             </Link>
           ))}
@@ -277,7 +277,7 @@ export default function LedgerView({ ledger, month, period, includeLoans }: {
         <Total label="Entradas" value={totals.inflow} tone="text-emerald-600 dark:text-emerald-400" />
         <Total label="Saídas" value={totals.outflow} tone="text-rose-600 dark:text-rose-400" />
         <Total label="Resultado" value={totals.result} tone={totals.result >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} />
-        <div className="rounded-2xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 p-4 shadow-soft">
+        <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-black/[0.07] dark:border-white/[0.07] p-4 shadow-soft">
           <p className="eyebrow">Lançamentos</p>
           <p className="mt-1 text-xl sm:text-2xl figure text-stone-900 dark:text-stone-50">{totals.count}</p>
           <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">{ledger.months.length > 1 ? `${monthShort(ledger.from)} a ${monthShort(ledger.to)}` : formatMonthDisplay(parseStatementMonth(ledger.to))}</p>
@@ -287,9 +287,9 @@ export default function LedgerView({ ledger, month, period, includeLoans }: {
       {/* Filtros */}
       <Card padding={false}>
         <div className="p-4 flex flex-wrap items-end gap-3">
-          <div className="inline-flex rounded-xl border-2 border-ink dark:border-neutral-700 bg-white dark:bg-neutral-900 p-1 text-sm" role="tablist">
+          <div className="inline-flex rounded-xl bg-black/[0.045] dark:bg-white/[0.05] p-1 text-sm" role="tablist">
             {([['entries', 'Lançamentos'], ['pivot', 'Categoria × mês']] as const).map(([value, label]) => (
-              <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)} className={`px-3 py-1.5 rounded-lg font-medium ${view === value ? 'bg-ink text-white dark:bg-primary-400 dark:text-ink' : 'text-stone-500 dark:text-stone-400'}`}>
+              <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)} className={`px-3 py-1.5 rounded-lg font-medium ${view === value ? 'bg-white text-ink shadow-soft dark:bg-white/[0.1] dark:text-white' : 'text-stone-500 dark:text-stone-400'}`}>
                 {label}
               </button>
             ))}
@@ -473,7 +473,7 @@ export default function LedgerView({ ledger, month, period, includeLoans }: {
 
 function Total({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
-    <div className="rounded-2xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 p-4 shadow-soft">
+    <div className="rounded-2xl bg-white dark:bg-neutral-900 border border-black/[0.07] dark:border-white/[0.07] p-4 shadow-soft">
       <p className="eyebrow">{label}</p>
       <p className={`mt-1 text-xl sm:text-2xl figure ${tone}`}>{formatCurrency(value)}</p>
     </div>

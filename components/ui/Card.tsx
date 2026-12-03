@@ -13,11 +13,11 @@ interface CardProps {
 export default function Card({ children, className = '', title, subtitle, action, accentColor, padding = true }: CardProps) {
   return (
     <div className={`panel overflow-hidden ${className}`}>
-      {accentColor && <div className="h-1.5 border-b-2 border-ink dark:border-neutral-700" style={{ backgroundColor: accentColor }} />}
+      {accentColor && <div className="h-1" style={{ backgroundColor: accentColor }} />}
       {(title || subtitle || action) && (
-        <div className="flex items-start sm:items-center justify-between gap-3 px-5 pt-4 pb-3">
+        <div className="flex items-start sm:items-center justify-between gap-3 px-5 pt-[1.1rem] pb-3">
           <div className="min-w-0">
-            {title && <h3 className="font-display text-[1.05rem] font-semibold text-ink dark:text-stone-100">{title}</h3>}
+            {title && <h3 className="font-display text-[1.02rem] font-semibold tracking-[-0.01em] text-ink dark:text-stone-100">{title}</h3>}
             {subtitle && <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{subtitle}</p>}
           </div>
           {action && <div className="shrink-0">{action}</div>}
@@ -55,8 +55,8 @@ export function CardStat({ label, value, variant = 'default', hint }: CardStatPr
 export function EmptyState({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="text-center py-10 px-4">
-      <div className="mx-auto mb-3 h-12 w-12 rounded-2xl border-2 border-ink dark:border-neutral-600 bg-primary-400 shadow-soft flex items-center justify-center">
-        <svg className="h-6 w-6 text-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div className="mx-auto mb-3 h-12 w-12 rounded-2xl bg-primary-400/15 ring-1 ring-primary-500/25 flex items-center justify-center">
+        <svg className="h-6 w-6 text-primary-700 dark:text-primary-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 13V7a2 2 0 00-2-2H6a2 2 0 00-2 2v6m16 0v4a2 2 0 01-2 2H6a2 2 0 01-2-2v-4m16 0h-4l-2 2h-4l-2-2H4" />
         </svg>
       </div>

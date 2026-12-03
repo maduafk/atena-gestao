@@ -148,7 +148,7 @@ export default function AnalyticsView({ analysis, month, period, includeLoans }:
     <div className="space-y-5">
       {/* Filtros em uma linha */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 p-1 text-sm">
+        <div className="inline-flex rounded-xl bg-white dark:bg-neutral-900 border border-black/[0.07] dark:border-white/[0.07] p-1 text-sm">
           {[1, 3, 6, 12].map(option => (
             <Link
               key={option}
@@ -161,7 +161,7 @@ export default function AnalyticsView({ analysis, month, period, includeLoans }:
         </div>
         <Link
           href={href({ loans: includeLoans ? null : '1' })}
-          className="inline-flex items-center gap-2 rounded-xl bg-white dark:bg-neutral-900 border-2 border-ink dark:border-neutral-700 px-3 py-2 text-sm text-stone-600 dark:text-stone-300"
+          className="inline-flex items-center gap-2 rounded-xl bg-white dark:bg-neutral-900 border border-black/[0.07] dark:border-white/[0.07] px-3 py-2 text-sm text-stone-600 dark:text-stone-300"
           role="switch"
           aria-checked={includeLoans}
         >

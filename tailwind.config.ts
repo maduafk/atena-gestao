@@ -26,7 +26,7 @@ const config: Config = {
         },
         // Preto do contorno da logo
         ink: '#141414',
-        paper: '#ededea',
+        paper: '#f4f4f0',
         dark: {
           50: '#f7f7f7',
           100: '#e3e3e3',
@@ -50,10 +50,11 @@ const config: Config = {
         '4xl': '2rem',
       },
       boxShadow: {
-        // Sombra "dura", como o contorno do desenho
-        soft: '3px 3px 0 0 rgb(20 20 20)',
-        'soft-lg': '6px 6px 0 0 rgb(20 20 20)',
-        press: '1px 1px 0 0 rgb(20 20 20)',
+        // Sombras suaves, em camadas (contato + profundidade)
+        soft: '0 1px 2px rgb(20 20 20 / 0.04), 0 2px 10px -4px rgb(20 20 20 / 0.07)',
+        'soft-lg': '0 1px 2px rgb(20 20 20 / 0.05), 0 18px 40px -18px rgb(20 20 20 / 0.28)',
+        press: '0 1px 1px rgb(20 20 20 / 0.06)',
+        glow: '0 0 0 1px rgb(126 217 87 / 0.35), 0 8px 24px -8px rgb(126 217 87 / 0.55)',
       },
     },
   },

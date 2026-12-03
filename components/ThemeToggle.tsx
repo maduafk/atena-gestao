@@ -22,7 +22,7 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggleTheme}
-      className="p-2 rounded-xl border-2 border-transparent text-ink dark:text-stone-300 hover:border-ink dark:hover:border-neutral-600 hover:bg-white dark:hover:bg-neutral-800"
+      className="p-2 rounded-xl text-stone-500 dark:text-stone-400 hover:text-ink dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.07]"
       title={theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'}
       aria-label={theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'}
     >

@@ -110,14 +110,17 @@ function NavLink({ item, pathname, onClick }: { item: NavItem; pathname: string;
       href={item.href}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`flex items-center gap-3 px-3 py-1.5 rounded-xl text-sm font-medium border-2 ${
+      className={`group flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium ${
         active
-          ? 'bg-primary-400 text-ink border-ink shadow-soft dark:border-neutral-950'
-          : 'border-transparent text-stone-700 dark:text-stone-300 hover:bg-ink/5 dark:hover:bg-white/5 hover:text-ink dark:hover:text-stone-50'
+          ? 'bg-ink text-white shadow-soft dark:bg-white/[0.09]'
+          : 'text-stone-600 dark:text-stone-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:text-ink dark:hover:text-stone-100'
       }`}
     >
-      <Icon d={item.icon} />
+      <span className={active ? 'text-primary-400' : 'text-stone-400 group-hover:text-ink dark:text-stone-500 dark:group-hover:text-stone-200'}>
+        <Icon d={item.icon} />
+      </span>
       {item.label}
+      {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary-400" aria-hidden="true" />}
     </Link>
   )
 }
@@ -131,7 +134,7 @@ function Footer({ isAdmin, pathname, onNavigate }: { isAdmin: boolean; pathname:
         <form action={logout} className="flex-1">
           <button
             type="submit"
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium border-2 border-transparent text-stone-700 dark:text-stone-300 hover:bg-rose-50 dark:hover:bg-rose-900/20 hover:text-rose-600 dark:hover:text-rose-400"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium text-stone-600 dark:text-stone-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 hover:text-rose-600 dark:hover:text-rose-400"
           >
             <Icon d={ICONS.logout} />
             Sair
@@ -149,12 +152,12 @@ function BottomLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <Link
       href={item.href}
       aria-current={active ? 'page' : undefined}
-      className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold"
+      className="flex flex-col items-center gap-0.5 py-1.5 text-[10.5px] font-semibold"
     >
-      <span className={`flex h-8 w-12 items-center justify-center rounded-full border-2 ${active ? 'bg-primary-400 text-ink border-ink dark:border-neutral-950' : 'border-transparent text-stone-600 dark:text-stone-400'}`}>
+      <span className={`flex h-8 w-12 items-center justify-center rounded-full ${active ? 'bg-primary-400 text-ink' : 'text-stone-500 dark:text-stone-400'}`}>
         <Icon d={item.icon} />
       </span>
-      <span className={active ? 'text-ink dark:text-stone-50' : 'text-stone-600 dark:text-stone-400'}>{item.label}</span>
+      <span className={active ? 'text-ink dark:text-stone-50' : 'text-stone-500 dark:text-stone-400'}>{item.label}</span>
     </Link>
   )
 }
@@ -173,28 +176,28 @@ export default function Navbar({ isAdmin = false }: NavbarProps) {
   return (
     <>
       {/* Menu lateral (computador) */}
-      <aside className="app-sidebar hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col border-r-2 border-ink dark:border-neutral-800 bg-white dark:bg-neutral-950">
-        <Link href="/" className="flex items-center gap-2.5 px-5 h-20 shrink-0 border-b-2 border-ink dark:border-neutral-800" aria-label="Cash.exe, início">
+      <aside className="app-sidebar hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-black/[0.06] dark:border-white/[0.06] bg-white/75 dark:bg-[#0d0e0c]/85 backdrop-blur-xl">
+        <Link href="/" className="flex items-center gap-2.5 px-5 h-[4.75rem] shrink-0" aria-label="Cash.exe, início">
           <Image src="/brand/icon.png" alt="" width={44} height={44} className="h-11 w-11 -rotate-6" priority />
           <Wordmark className="h-6" />
         </Link>
-        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4" aria-label="Principal">
+        <nav className="flex-1 overflow-y-auto px-3 pb-3 space-y-5" aria-label="Principal">
           {groups.map(group => (
             <div key={group.title}>
-              <p className="eyebrow px-3 mb-1.5">{group.title}</p>
-              <div className="space-y-1">
+              <p className="eyebrow px-3 mb-1.5 !text-stone-400 dark:!text-stone-500">{group.title}</p>
+              <div className="space-y-0.5">
                 {group.items.map(item => <NavLink key={item.href} item={item} pathname={pathname} />)}
               </div>
             </div>
           ))}
         </nav>
-        <div className="px-3 py-3 border-t-2 border-ink dark:border-neutral-800">
+        <div className="px-3 py-3 border-t border-black/[0.06] dark:border-white/[0.06]">
           <Footer isAdmin={isAdmin} pathname={pathname} />
         </div>
       </aside>
 
       {/* Barra de cima (celular e tablet) */}
-      <header className="lg:hidden sticky top-0 z-40 bg-paper/90 dark:bg-neutral-950/90 backdrop-blur-lg border-b-2 border-ink dark:border-neutral-800">
+      <header className="lg:hidden sticky top-0 z-40 bg-[#f4f4f0]/80 dark:bg-[#0a0b09]/80 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.06]">
         <div className="flex items-center justify-between h-14 px-4">
           <Link href="/" className="flex items-center gap-2" aria-label="Cash.exe, início">
             <Image src="/brand/icon.png" alt="" width={36} height={36} className="h-9 w-9 -rotate-6" priority />
@@ -206,35 +209,35 @@ export default function Navbar({ isAdmin = false }: NavbarProps) {
 
       {/* Barra de baixo (celular e tablet) */}
       <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t-2 border-ink dark:border-neutral-800 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed inset-x-3 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-40 rounded-[1.4rem] border border-black/[0.06] dark:border-white/[0.08] bg-white/85 dark:bg-[#151714]/85 backdrop-blur-xl shadow-soft-lg"
         aria-label="Principal"
       >
-        <div className="grid grid-cols-5 items-end max-w-xl mx-auto px-1">
+        <div className="grid grid-cols-5 items-center max-w-xl mx-auto px-1 py-1">
           {mobileLeft.map(item => <BottomLink key={item.href} item={item} pathname={pathname} />)}
 
           {/* Botão do meio: importar o arquivo do banco */}
-          <Link href="/import" aria-current={importActive ? 'page' : undefined} className="flex flex-col items-center gap-0.5 pb-2 -mt-5 text-[11px] font-semibold">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-400 text-ink border-2 border-ink dark:border-neutral-950 shadow-soft">
-              <Icon d={ICONS.upload} className="w-6 h-6" strokeWidth={2.2} />
+          <Link href="/import" aria-current={importActive ? 'page' : undefined} className="flex flex-col items-center gap-0.5 py-1.5 text-[10.5px] font-semibold">
+            <span className={`flex h-9 w-14 items-center justify-center rounded-2xl shadow-soft ${importActive ? 'bg-primary-400 text-ink' : 'bg-ink text-primary-400 dark:bg-primary-400 dark:text-ink'}`}>
+              <Icon d={ICONS.upload} className="w-5 h-5" strokeWidth={2.2} />
             </span>
-            <span className={importActive ? 'text-ink dark:text-stone-50' : 'text-stone-600 dark:text-stone-400'}>Importar</span>
+            <span className={importActive ? 'text-ink dark:text-stone-50' : 'text-stone-500 dark:text-stone-400'}>Importar</span>
           </Link>
 
           {mobileRight.map(item => <BottomLink key={item.href} item={item} pathname={pathname} />)}
 
-          <button type="button" onClick={() => setMoreOpen(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold">
-            <span className={`flex h-8 w-12 items-center justify-center rounded-full border-2 ${mobileMoreActive ? 'bg-primary-400 text-ink border-ink dark:border-neutral-950' : 'border-transparent text-stone-600 dark:text-stone-400'}`}>
+          <button type="button" onClick={() => setMoreOpen(true)} className="flex flex-col items-center gap-0.5 py-1.5 text-[10.5px] font-semibold">
+            <span className={`flex h-8 w-12 items-center justify-center rounded-full ${mobileMoreActive ? 'bg-primary-400 text-ink' : 'text-stone-500 dark:text-stone-400'}`}>
               <Icon d={ICONS.more} />
             </span>
-            <span className={mobileMoreActive ? 'text-ink dark:text-stone-50' : 'text-stone-600 dark:text-stone-400'}>Mais</span>
+            <span className={mobileMoreActive ? 'text-ink dark:text-stone-50' : 'text-stone-500 dark:text-stone-400'}>Mais</span>
           </button>
         </div>
       </nav>
 
       {moreOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex items-end bg-ink/60 animate-fade-in" onMouseDown={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
-          <div className="w-full rounded-t-3xl border-t-2 border-x-2 border-ink dark:border-neutral-700 bg-white dark:bg-neutral-900 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85vh] overflow-y-auto animate-sheet-up">
-            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-ink/80 dark:bg-neutral-600" />
+        <div className="lg:hidden fixed inset-0 z-50 flex items-end bg-black/40 dark:bg-black/60 backdrop-blur-sm animate-fade-in" onMouseDown={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
+          <div className="w-full rounded-t-[1.75rem] border-t border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151714] shadow-soft-lg p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85vh] overflow-y-auto animate-sheet-up">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-stone-300 dark:bg-neutral-700" />
             <div className="space-y-4">
               {groups.map(group => (
                 <div key={group.title}>
@@ -244,7 +247,7 @@ export default function Navbar({ isAdmin = false }: NavbarProps) {
                   </div>
                 </div>
               ))}
-              <div className="pt-3 border-t-2 border-ink/10 dark:border-neutral-800">
+              <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06]">
                 <Footer isAdmin={isAdmin} pathname={pathname} onNavigate={() => setMoreOpen(false)} />
               </div>
             </div>

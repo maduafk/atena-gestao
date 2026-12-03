@@ -28,7 +28,7 @@ export default function OnboardingChecklist({ status }: { status: OnboardingStat
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="eyebrow">Primeiros passos · {done}/{steps.length}</p>
-          <p className="mt-0.5 font-display text-xl font-bold text-ink dark:text-stone-50">Comece com tudo anotado</p>
+          <p className="mt-0.5 font-display text-xl font-semibold tracking-[-0.02em] text-ink dark:text-stone-50">Comece com tudo anotado</p>
           <p className="text-sm text-stone-600 dark:text-stone-300">Em vez de digitar compra por compra, traga os arquivos do banco.</p>
         </div>
         <button
@@ -44,9 +44,9 @@ export default function OnboardingChecklist({ status }: { status: OnboardingStat
           <li key={step.title}>
             <Link
               href={step.href}
-              className={`flex h-full gap-3 rounded-xl border-2 p-3 ${step.done ? 'border-transparent bg-paper dark:bg-neutral-950/50 opacity-70' : 'border-ink dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-primary-50 dark:hover:bg-neutral-800 hover-lift'}`}
+              className={`flex h-full gap-3 rounded-xl border p-3 ${step.done ? 'border-transparent bg-black/[0.03] dark:bg-white/[0.02] opacity-70' : 'border-black/[0.07] dark:border-white/[0.07] bg-white dark:bg-white/[0.03] hover:border-black/[0.14] dark:hover:border-white/[0.14] hover-lift'}`}
             >
-              <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-ink dark:border-neutral-950 font-display text-sm font-bold ${step.done ? 'bg-ink text-primary-400' : 'bg-primary-400 text-ink'}`}>
+              <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-display text-sm font-semibold ${step.done ? 'bg-ink text-primary-400 dark:bg-white/10' : 'bg-primary-400 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]'}`}>
                 {step.done ? '✓' : index + 1}
               </span>
               <span>
