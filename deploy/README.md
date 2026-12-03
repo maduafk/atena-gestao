@@ -15,7 +15,7 @@ conexão de saída até a Cloudflare, e o acesso de fora só chega ao app por el
 
 1. Instale o Docker: `curl -fsSL https://get.docker.com | sh`
 2. Clone o projeto e entre em `deploy/`.
-3. `cp .env.example .env` e preencha. `AUTH_SECRET` precisa ser o mesmo da Vercel.
+3. `cp .env.example .env` e preencha. `AUTH_SECRET` pode ser novo (`openssl rand -base64 48`): só faz todo mundo entrar de novo.
 4. Cole a URL do Neon em `~/.neon-url` e rode `chmod 600 ~/.neon-url`.
 5. `docker compose up -d --build db app` sobe o banco e o app.
 6. `./migrar-do-neon.sh` copia tudo do Neon. Só lê de lá e confere a contagem de cada tabela.
