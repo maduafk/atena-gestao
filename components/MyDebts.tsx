@@ -115,6 +115,7 @@ export default function MyDebts({ invites, debts }: { invites: LinkInvite[]; deb
 
 function DebtCard({ debt, onLeave }: { debt: DebtView; onLeave: () => void }) {
   const [showPaid, setShowPaid] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const weekly = debt.weekly
   const total = Number(debt.monthTotal)
   const paid = Number(debt.paidThisMonth)
@@ -122,8 +123,8 @@ function DebtCard({ debt, onLeave }: { debt: DebtView; onLeave: () => void }) {
   const settled = total > 0 && paid >= total
   const nextSlot = weekly?.slots.find(slot => (slot.status === 'today' || slot.status === 'upcoming') && Number(slot.suggested) > 0)
   const closingDay = Number(debt.deadline.split('-')[2]) || 1
-  // O que foi pago neste mês (em Cobranças) ainda não está nas parcelas: entra quando a fatura fecha.
-  const paidMonth = Math.min(paid, total)
+  // O que foi pago no mês atual (em Cobranças) ainda não está nas parcelas: entra quando a fatura fecha.
+  const paidMonth = debt.isCurrentMonth ? Math.min(paid, total) : 0
   const totalPaid = Number(debt.totalPaid) + paidMonth
   const totalLeft = Math.max(Number(debt.totalOwed) - paidMonth, 0)
   const open = debt.items.filter(item => Number(item.remaining) > 0)
@@ -141,7 +142,7 @@ function DebtCard({ debt, onLeave }: { debt: DebtView; onLeave: () => void }) {
             <div className="min-w-0">
               <p className="font-semibold text-stone-900 dark:text-stone-100 truncate">Você deve a {debt.ownerName}</p>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                {weekly ? `Paga por semana · toda ${WEEKDAY_NAMES[weekly.weekday]}` : 'Paga por mês'} · {open.length} compra(s) em aberto
+                {weekly ? `Paga por semana · toda ${WEEKDAY_NAMES[weekly.weekday]}` : 'Paga por mês'} · {open.length} compra(s) em aberto · mude o mês lá em cima
               </p>
             </div>
           </div>
@@ -197,8 +198,9 @@ function DebtCard({ debt, onLeave }: { debt: DebtView; onLeave: () => void }) {
             ) : (
               <>
                 <p className="text-xs font-medium uppercase tracking-wide text-primary-700 dark:text-primary-300">
-                  Pagar {nextSlot?.status === 'today' ? 'hoje' : `na próxima ${WEEKDAY_NAMES[weekly.weekday]}`}
-                  {nextSlot && ` (${dayLabel(nextSlot.date)})`}
+                  {debt.isCurrentMonth
+                    ? <>Pagar {nextSlot?.status === 'today' ? 'hoje' : `na próxima ${WEEKDAY_NAMES[weekly.weekday]}`}{nextSlot && ` (${dayLabel(nextSlot.date)})`}</>
+                    : <>Fatura de {debt.monthLabel.split(' ')[0]}{nextSlot && `: começa ${WEEKDAY_NAMES[weekly.weekday]}, ${dayLabel(nextSlot.date)}`}</>}
                 </p>
                 <div className="mt-1 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                   <p className="text-3xl font-semibold tabular-nums text-stone-900 dark:text-stone-50">
@@ -257,10 +259,21 @@ function DebtCard({ debt, onLeave }: { debt: DebtView; onLeave: () => void }) {
           </p>
         )}
 
+        <button
+          type="button"
+          onClick={() => setExpanded(value => !value)}
+          aria-expanded={expanded}
+          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-stone-200 dark:border-neutral-800 py-2 text-sm font-medium text-stone-600 dark:text-stone-300 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
+        >
+          {expanded ? 'Ver menos' : `Ver mais: pagamentos, próximos meses e as ${debt.items.length} compra(s)`}
+          <svg className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+        </button>
+
+        {expanded && <>
         {/* Pagamentos do mês */}
         {debt.payments.length > 0 && (
           <div className="mt-4">
-            <p className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5">Pago neste mês</p>
+            <p className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-1.5">Pago em {debt.monthLabel.split(' ')[0]}</p>
             <div className="divide-y divide-stone-100 dark:divide-neutral-800 rounded-xl border border-stone-100 dark:border-neutral-800">
               {debt.payments.map((payment, index) => (
                 <div key={index} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
@@ -319,6 +332,7 @@ function DebtCard({ debt, onLeave }: { debt: DebtView; onLeave: () => void }) {
             )}
           </div>
         )}
+        </>}
       </div>
     </section>
   )

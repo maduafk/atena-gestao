@@ -48,14 +48,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </div>
 
         <Suspense fallback={<DashboardSkeleton />}>
-          <DashboardContent month={currentMonth} />
+          <DashboardContent month={currentMonth} chosenMonth={params.month} />
         </Suspense>
       </main>
     </div>
   )
 }
 
-async function DashboardContent({ month }: { month: string }) {
+async function DashboardContent({ month, chosenMonth }: { month: string; chosenMonth?: string }) {
   // Lança as assinaturas do mês antes de somar.
   await syncSubscriptions()
   // Faturas vencidas em aberto viram pagas (com aviso para corrigir).
@@ -68,7 +68,8 @@ async function DashboardContent({ month }: { month: string }) {
     getOnboardingStatus(),
     getAutoPayNotices(),
     getMyLinkInvites(),
-    getMyDebts(),
+    // Quem deve: segue o mês escolhido em cima; sem escolha, o mês atual de quem cobra.
+    getMyDebts(chosenMonth),
   ])
 
   const spent = Number(data.totalCreditSpending) + Number(data.totalDebitSpending)

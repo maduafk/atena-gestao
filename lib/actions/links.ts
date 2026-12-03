@@ -27,6 +27,8 @@ export interface LinkInvite {
 export interface DebtView {
   linkId: string
   ownerName: string
+  month: string
+  isCurrentMonth: boolean // o mês em que quem cobra está agora (os pagamentos dele ainda não estão nas parcelas)
   monthLabel: string
   totalOwed: string
   monthTotal: string
@@ -135,8 +137,9 @@ export async function leavePersonLink(input: { id: string }) {
 }
 
 /** O que a pessoa logada deve para quem ligou a conta dela (só depois de aceitar). */
-export async function getMyDebts(): Promise<DebtView[]> {
+export async function getMyDebts(chosenMonth?: string): Promise<DebtView[]> {
   const user = await sessionUser()
+  const validMonth = chosenMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(chosenMonth) ? chosenMonth : null
   const links = await prisma.personLink.findMany({
     where: { linkedUserId: user.id, status: 'accepted' },
     orderBy: { respondedAt: 'asc' },
@@ -145,13 +148,16 @@ export async function getMyDebts(): Promise<DebtView[]> {
   for (const link of links) {
     // Mesmo mês que quem cobra vê em Cobranças hoje.
     const card = await prisma.card.findFirst({ where: { userId: link.ownerUserId }, select: { closingDay: true }, orderBy: { createdAt: 'asc' } })
-    const month = formatStatementMonth(card ? getCurrentStatementMonthForCard(card.closingDay) : new Date())
+    const currentMonth = formatStatementMonth(card ? getCurrentStatementMonthForCard(card.closingDay) : new Date())
+    const month = validMonth ?? currentMonth
     const person = (await peopleOverviewFor(link.ownerUserId, month)).find(item => key(item.personName) === key(link.personName))
     const debts = await personDebtsFor(link.ownerUserId, link.personName, month)
 
     views.push({
       linkId: link.id,
       ownerName: link.ownerName,
+      month,
+      isCurrentMonth: month === currentMonth,
       monthLabel: formatMonthDisplay(parseStatementMonth(month)),
       totalOwed: person?.totalOwed ?? '0.00',
       monthTotal: person?.monthTotal ?? '0.00',
