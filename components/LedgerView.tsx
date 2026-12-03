@@ -159,6 +159,30 @@ export default function LedgerView({ ledger, month, period, includeLoans }: {
     }
   }
 
+  // Corrige o nome direto na planilha (compra parcelada: todas as parcelas mudam juntas).
+  const renameRow = async (row: LedgerRow, next: string) => {
+    const text = next.trim()
+    if (!text || text === row.description) return
+    setSavingKey(row.key)
+    setError(null)
+    try {
+      let raw = text
+      if (row.kind === 'card') {
+        await updatePurchaseDetails(row.refId, { description: text, category: row.category, ...(row.person ? { personName: row.person } : {}) })
+        if (row.person) raw = `[Empréstimo] ${row.person}: ${text}`
+      } else {
+        const payload = { description: text, amount: String(row.kind === 'income' ? row.inflow : row.outflow), date: row.date, category: row.category }
+        if (row.kind === 'debit') await updateDebitTransaction(row.refId, payload)
+        else await updateIncomeTransaction(row.refId, payload)
+      }
+      setRows(current => current.map(item => (item.kind === row.kind && item.refId === row.refId ? { ...item, description: text, rawDescription: raw } : item)))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível renomear')
+    } finally {
+      setSavingKey(null)
+    }
+  }
+
   const exportExcel = async () => {
     setExporting(true)
     try {
@@ -365,7 +389,7 @@ export default function LedgerView({ ledger, month, period, includeLoans }: {
                               <td className="whitespace-nowrap tabular-nums text-stone-500 dark:text-stone-400">{monthShort(row.competence)}</td>
                               <td className="whitespace-nowrap text-stone-600 dark:text-stone-300">{row.account}</td>
                               <td className="min-w-[14rem] text-stone-800 dark:text-stone-100">
-                                {row.description}
+                                <EditableText value={row.description} disabled={savingKey === row.key} onSave={(next) => renameRow(row, next)} />
                                 {row.person && <span className="ml-1.5 chip bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{row.person}</span>}
                               </td>
                               <td className="min-w-[10rem]">
@@ -465,7 +489,7 @@ export default function LedgerView({ ledger, month, period, includeLoans }: {
         )}
       </Card>
       <p className="text-xs text-stone-500 dark:text-stone-400">
-        Competência: no cartão é o mês da fatura; no débito e nas receitas é o mês da data. Mudar a categoria aqui já salva.
+        Competência: no cartão é o mês da fatura; no débito e nas receitas é o mês da data. Mudar a categoria ou clicar no nome para corrigir já salva.
       </p>
     </div>
   )
@@ -477,5 +501,43 @@ function Total({ label, value, tone }: { label: string; value: number; tone: str
       <p className="eyebrow">{label}</p>
       <p className={`mt-1 text-xl sm:text-2xl figure ${tone}`}>{formatCurrency(value)}</p>
     </div>
+  )
+}
+
+/** Texto que vira campo ao clicar: Enter ou sair do campo salva, Esc cancela. */
+function EditableText({ value, onSave, disabled }: { value: string; onSave: (next: string) => void; disabled?: boolean }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(value)
+
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        value={draft}
+        maxLength={200}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => { setEditing(false); onSave(draft) }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur() }
+          if (e.key === 'Escape') { setDraft(value); setEditing(false) }
+        }}
+        aria-label="Nome do lançamento"
+        className="w-full rounded-md border border-primary-400 bg-white dark:bg-neutral-900 px-1.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400/30"
+      />
+    )
+  }
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => { setDraft(value); setEditing(true) }}
+      className="group inline-flex max-w-full items-center gap-1.5 rounded-md px-1 -mx-1 text-left hover:bg-black/[0.04] dark:hover:bg-white/[0.05] disabled:opacity-50"
+      title="Clique para corrigir o nome"
+    >
+      <span>{value}</span>
+      <svg className="h-3.5 w-3.5 shrink-0 text-stone-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+      </svg>
+    </button>
   )
 }

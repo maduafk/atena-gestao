@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/db'
 import { verifySession } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
+import { syncAutoPaidStatements } from '@/lib/actions/autopay'
 import { syncSubscriptions } from '@/lib/actions/subscriptions'
 import { Decimal } from '@prisma/client/runtime/library'
 import { 
@@ -117,7 +118,8 @@ export async function createPurchase(data: CreatePurchaseInput) {
     }
   }
 
-  // Check available limit (limit - open installments)
+  // Check available limit (limit - open installments). Faturas vencidas não contam.
+  await syncAutoPaidStatements()
   const openInstallments = await prisma.cardInstallment.aggregate({
     where: {
       cardId: data.cardId,
@@ -255,7 +257,16 @@ export async function updatePurchaseDescription(purchaseId: string, description:
   revalidatePath('/')
 }
 
-export async function updatePurchaseDetails(purchaseId: string, data: { description: string; category: string }) {
+function parseLoanText(description: string): { personName: string; detail: string } | null {
+  const match = description.match(/^\[Empréstimo\] ([^:]+):(.*)$/)
+  return match ? { personName: match[1].trim(), detail: match[2]?.trim() || '' } : null
+}
+
+/**
+ * Corrige o nome e a categoria de uma compra (vale para todas as parcelas).
+ * Compra de empréstimo: dá para trocar a pessoa e o item; o empréstimo ligado a ela muda junto.
+ */
+export async function updatePurchaseDetails(purchaseId: string, data: { description: string; category: string; personName?: string }) {
   const session = await verifySession()
   if (!session) throw new Error('Não autorizado')
 
@@ -268,18 +279,41 @@ export async function updatePurchaseDetails(purchaseId: string, data: { descript
   })
   if (!purchase) throw new Error('Compra não encontrada')
 
-  // Compras de empréstimo guardam o nome da pessoa no começo da descrição; não deixa apagar isso.
-  const keepsLoanPrefix = purchase.description.startsWith('[Empréstimo]')
-  const nextDescription = keepsLoanPrefix && !description.startsWith('[Empréstimo]') ? purchase.description : description
+  const oldLoan = parseLoanText(purchase.description)
+  if (!oldLoan) {
+    await prisma.cardPurchase.update({ where: { id: purchaseId }, data: { description, category } })
+  } else {
+    // Pode chegar só o item ("Geladeira") ou o texto inteiro ("[Empréstimo] Maria: Geladeira").
+    const typed = parseLoanText(description)
+    const detail = (typed ? typed.detail : description).trim()
+    const personName = sanitizeDescription(data.personName ?? typed?.personName ?? oldLoan.personName).slice(0, 100)
+    if (detail.length < 2) throw new Error('Descreva o que foi comprado')
+    if (personName.length < 2) throw new Error('Nome da pessoa inválido')
 
-  await prisma.cardPurchase.update({
-    where: { id: purchaseId },
-    data: { description: nextDescription, category },
-  })
+    await prisma.$transaction(async (tx) => {
+      await tx.cardPurchase.update({
+        where: { id: purchaseId },
+        data: { description: `[Empréstimo] ${personName}: ${detail}`, category },
+      })
+      // O empréstimo não tem ligação direta com a compra: acha pelo cartão, data, valor, pessoa e item antigos.
+      const candidates = await tx.cardLoan.findMany({
+        where: { userId: session.userId, cardId: purchase.cardId, loanDate: purchase.purchaseDate, amount: purchase.amountTotal },
+      })
+      const loan = candidates.find(item =>
+        item.borrowerName.trim().toLowerCase() === oldLoan.personName.toLowerCase() &&
+        item.description.trim().toLowerCase() === oldLoan.detail.toLowerCase()
+      )
+      if (loan) {
+        await tx.cardLoan.update({ where: { id: loan.id }, data: { borrowerName: personName, description: detail } })
+      }
+    })
+    revalidatePath('/people')
+  }
 
   revalidatePath(`/cards/${purchase.cardId}`)
   revalidatePath('/')
   revalidatePath('/analytics')
+  revalidatePath('/ledger')
 }
 
 export async function getCardAvailability(cardId: string) {
@@ -291,6 +325,7 @@ export async function getCardAvailability(cardId: string) {
   })
   if (!card) throw new Error('Cartão não encontrado')
 
+  await syncAutoPaidStatements()
   const openInstallments = await prisma.cardInstallment.aggregate({
     where: { cardId, userId: session.userId, status: 'open' },
     _sum: { amount: true },

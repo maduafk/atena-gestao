@@ -6,6 +6,9 @@ import { revalidatePath } from 'next/cache'
 import { Decimal } from '@prisma/client/runtime/library'
 import { parseStatementMonth, parseLocalDate } from '@/lib/utils'
 import DecimalJS from 'decimal.js'
+import { syncAutoPaidStatements } from '@/lib/actions/autopay'
+import { allocatePayment, removePayment } from '@/lib/payment-allocation'
+import { AUTO_CONFIRMED_METHOD, AUTO_PAYMENT_METHOD } from '@/lib/autopay-constants'
 
 export interface StatementSummary {
   statementTotal: string
@@ -21,6 +24,7 @@ export async function getStatementSummary(
   if (!session) throw new Error('Não autorizado')
 
   const monthDate = parseStatementMonth(statementMonth)
+  await syncAutoPaidStatements()
 
   // Get total of installments for this statement
   const installmentsAgg = await prisma.cardInstallment.aggregate({
@@ -103,62 +107,13 @@ export async function createPayment(data: CreatePaymentInput) {
       },
     })
 
-    // Get open installments for this statement, ordered by installmentNumber then createdAt
-    const openInstallments = await tx.cardInstallment.findMany({
-      where: {
-        cardId: data.cardId,
-        userId: session.userId,
-        statementMonth: monthDate,
-        status: 'open',
-      },
-      orderBy: [
-        { installmentNumber: 'asc' },
-        { createdAt: 'asc' },
-      ],
+    await allocatePayment(tx, {
+      userId: session.userId,
+      cardId: data.cardId,
+      statementMonth: monthDate,
+      paymentId: payment.id,
+      amount: paymentAmount,
     })
-
-    // Allocate payment to installments (oldest first)
-    let remainingPayment = paymentAmount
-
-    for (const installment of openInstallments) {
-      if (remainingPayment.lessThanOrEqualTo(0)) break
-
-      // Get already allocated amount for this installment
-      const allocatedAgg = await tx.cardPaymentAllocation.aggregate({
-        where: { installmentId: installment.id },
-        _sum: { amount: true },
-      })
-      
-      const alreadyAllocated = new DecimalJS(allocatedAgg._sum.amount?.toString() || '0')
-      const installmentAmount = new DecimalJS(installment.amount.toString())
-      const remainingOnInstallment = installmentAmount.minus(alreadyAllocated)
-
-      if (remainingOnInstallment.lessThanOrEqualTo(0)) continue
-
-      // Determine allocation amount
-      const allocationAmount = DecimalJS.min(remainingPayment, remainingOnInstallment)
-
-      // Create allocation
-      await tx.cardPaymentAllocation.create({
-        data: {
-          userId: session.userId,
-          paymentId: payment.id,
-          installmentId: installment.id,
-          amount: new Decimal(allocationAmount.toString()),
-        },
-      })
-
-      // Check if installment is now fully paid
-      const newAllocatedTotal = alreadyAllocated.plus(allocationAmount)
-      if (newAllocatedTotal.greaterThanOrEqualTo(installmentAmount)) {
-        await tx.cardInstallment.update({
-          where: { id: installment.id },
-          data: { status: 'paid' },
-        })
-      }
-
-      remainingPayment = remainingPayment.minus(allocationAmount)
-    }
 
     return payment
   })
@@ -178,29 +133,16 @@ export async function deletePayment(paymentId: string) {
 
   if (!payment) throw new Error('Pagamento não encontrado')
 
-  const installmentIds = payment.allocations.map(allocation => allocation.installmentId)
-
   await prisma.$transaction(async (tx) => {
-    await tx.cardPayment.delete({ where: { id: payment.id } })
-
-    for (const installmentId of installmentIds) {
-      const installment = await tx.cardInstallment.findUnique({ where: { id: installmentId } })
-      if (!installment) continue
-
-      const allocatedAgg = await tx.cardPaymentAllocation.aggregate({
-        where: { installmentId },
-        _sum: { amount: true },
+    // Estornou um pagamento automático: essa fatura não é mais marcada como paga sozinha.
+    if (payment.method === AUTO_PAYMENT_METHOD || payment.method === AUTO_CONFIRMED_METHOD) {
+      await tx.statementAutopaySkip.upsert({
+        where: { cardId_statementMonth: { cardId: payment.cardId, statementMonth: payment.statementMonth } },
+        create: { userId: session.userId, cardId: payment.cardId, statementMonth: payment.statementMonth },
+        update: {},
       })
-      const allocated = new DecimalJS(allocatedAgg._sum.amount?.toString() || '0')
-      const installmentAmount = new DecimalJS(installment.amount.toString())
-
-      if (allocated.lessThan(installmentAmount) && installment.status === 'paid') {
-        await tx.cardInstallment.update({
-          where: { id: installmentId },
-          data: { status: 'open' },
-        })
-      }
     }
+    await removePayment(tx, payment.id)
   })
 
   revalidatePath(`/cards/${payment.cardId}`)

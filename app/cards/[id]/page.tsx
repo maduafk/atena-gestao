@@ -20,6 +20,15 @@ import { getUserSettings } from '@/lib/actions/settings'
 import { getCurrentSession } from '@/lib/actions/auth'
 import { formatCurrency, formatDateDisplay, formatStatementMonth, getClosingDate, getDueDate, parseStatementMonth, getCurrentStatementMonthForCard } from '@/lib/utils'
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  pix: 'PIX',
+  boleto: 'Boleto',
+  debito: 'Débito em conta',
+  other: 'Outro',
+  auto: 'Automático (venceu)',
+  'auto-confirmed': 'Automático (confirmado)',
+}
+
 export default function CardDetailPage() {
   const params = useParams<{ id: string }>()
   const searchParams = useSearchParams()
@@ -63,6 +72,9 @@ export default function CardDetailPage() {
   const [isAdmin, setIsAdmin] = useState(false)
 
   const cardId = params.id
+  // Compra de empréstimo ("[Empréstimo] Maria: Geladeira"): edita pessoa e item separados.
+  const editingLoanMatch = editingPurchase?.description.match(/^\[Empréstimo\] ([^:]+):(.*)$/)
+  const editingLoan = editingLoanMatch ? { personName: editingLoanMatch[1].trim(), detail: editingLoanMatch[2].trim() } : null
 
   // Load settings to check if loans are enabled
   useEffect(() => {
@@ -507,7 +519,7 @@ export default function CardDetailPage() {
                     <div>
                       <p className="font-medium text-stone-800 dark:text-stone-100 tabular-nums">{formatCurrency(payment.amount)}</p>
                       <p className="text-xs text-stone-500 dark:text-stone-400">
-                        {formatDateDisplay(payment.paymentDate)} • {payment.method}
+                        {formatDateDisplay(payment.paymentDate)} • {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
                       </p>
                       {payment.note && (
                         <p className="text-xs text-stone-400 mt-1">{payment.note}</p>
@@ -908,6 +920,7 @@ export default function CardDetailPage() {
                 await updatePurchaseDetails(editingPurchase.purchaseId, {
                   description: String(form.get('description') || ''),
                   category: String(form.get('category') || 'Outros'),
+                  ...(editingLoan ? { personName: String(form.get('personName') || '') } : {}),
                 })
                 setEditingPurchase(null)
                 loadData()
@@ -918,11 +931,21 @@ export default function CardDetailPage() {
               }
             }}
           >
+            {editingLoan && (
+              <Input
+                id="edit-person"
+                name="personName"
+                label="Pessoa"
+                defaultValue={editingLoan.personName}
+                required
+                hint="O empréstimo dessa pessoa muda junto."
+              />
+            )}
             <Input
               id="edit-description"
               name="description"
-              label="Descrição"
-              defaultValue={editingPurchase?.description || ''}
+              label={editingLoan ? 'O que foi comprado' : 'Descrição'}
+              defaultValue={editingLoan ? editingLoan.detail : editingPurchase?.description || ''}
               required
             />
             <Select

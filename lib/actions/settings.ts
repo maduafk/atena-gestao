@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 
 export interface UserSettingsData {
   enableLoans: boolean
+  autoPayStatements: boolean // fatura vencida em aberto vira paga sozinha
 }
 
 export async function getUserSettings(): Promise<UserSettingsData> {
@@ -28,6 +29,7 @@ export async function getUserSettings(): Promise<UserSettingsData> {
 
   return {
     enableLoans: settings.enableLoans,
+    autoPayStatements: settings.autoPayStatements,
   }
 }
 
@@ -40,9 +42,11 @@ export async function updateUserSettings(data: Partial<UserSettingsData>) {
     create: {
       userId: session.userId,
       enableLoans: data.enableLoans ?? false,
+      autoPayStatements: data.autoPayStatements ?? true,
     },
     update: {
       enableLoans: data.enableLoans,
+      autoPayStatements: data.autoPayStatements,
     },
   })
 

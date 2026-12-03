@@ -115,6 +115,28 @@ export default function SettingsPage() {
                 </button>
               </div>
             </div>
+            {/* Faturas vencidas */}
+            <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-neutral-900 rounded-lg">
+              <div className="flex-1">
+                <h3 className="font-medium text-stone-800 dark:text-white">Fatura vencida vira paga sozinha</h3>
+                <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
+                  Depois do vencimento, o que ficou em aberto na fatura é marcado como pago, para o limite do cartão não acumular meses antigos.
+                  Por 5 dias aparece um aviso no início para você dizer se não pagou tudo.
+                </p>
+              </div>
+              <div className="ml-4">
+                <button
+                  onClick={() => handleToggle('autoPayStatements')}
+                  disabled={saving}
+                  aria-label="Fatura vencida vira paga sozinha"
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    settings?.autoPayStatements ? 'bg-primary-600' : 'bg-stone-300 dark:bg-neutral-600'
+                  } ${saving ? 'opacity-50' : ''}`}
+                >
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings?.autoPayStatements ? 'translate-x-6' : 'translate-x-1'}`} />
+                </button>
+              </div>
+            </div>
           </div>
           {saveError && (
             <p className="mt-3 text-sm text-rose-600 dark:text-rose-400">{saveError}</p>

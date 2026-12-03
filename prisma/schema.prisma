@@ -33,6 +33,7 @@ model User {
   personPaymentPlans     PersonPaymentPlan[]
   personPayments         PersonPayment[]
   subscriptions          Subscription[]
+  autopaySkips           StatementAutopaySkip[]
 
   @@map("users")
 }
@@ -55,6 +56,7 @@ model UserSettings {
   id          String   @id @default(uuid()) @db.Uuid
   userId      String   @unique @map("user_id") @db.Uuid
   enableLoans Boolean  @default(false) @map("enable_loans")
+  autoPayStatements Boolean @default(true) @map("auto_pay_statements") // fatura vencida vira paga sozinha
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -75,6 +77,7 @@ model Card {
   loans        CardLoan[]
   payments     CardPayment[]
   purchases    CardPurchase[]
+  autopaySkips StatementAutopaySkip[]
   user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
@@ -368,4 +371,19 @@ model Subscription {
 
   @@index([userId])
   @@map("subscriptions")
+}
+
+// Fatura que a pessoa disse que não pagou: não é marcada como paga automaticamente
+model StatementAutopaySkip {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  cardId         String   @map("card_id") @db.Uuid
+  statementMonth DateTime @map("statement_month") @db.Date
+  createdAt      DateTime @default(now()) @map("created_at")
+  card           Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([cardId, statementMonth])
+  @@index([userId])
+  @@map("statement_autopay_skips")
 }

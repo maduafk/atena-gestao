@@ -13,6 +13,8 @@ import { getCategoryTotals } from '@/lib/actions/reports'
 import { getMonthlyBudget } from '@/lib/actions/budget'
 import { syncSubscriptions } from '@/lib/actions/subscriptions'
 import { getOnboardingStatus } from '@/lib/actions/onboarding'
+import AutoPayNotices from '@/components/AutoPayNotices'
+import { getAutoPayNotices, syncAutoPaidStatements } from '@/lib/actions/autopay'
 import OnboardingChecklist from '@/components/OnboardingChecklist'
 import { WEEKDAY_NAMES } from '@/lib/weekly'
 import { formatCurrency, formatDateDisplay } from '@/lib/utils'
@@ -70,12 +72,15 @@ function QuickLink({ href, label }: { href: string; label: string }) {
 async function DashboardContent({ month }: { month: string }) {
   // Lança as assinaturas do mês antes de somar.
   await syncSubscriptions()
-  const [data, people, categories, budget, onboarding] = await Promise.all([
+  // Faturas vencidas em aberto viram pagas (com aviso para corrigir).
+  await syncAutoPaidStatements()
+  const [data, people, categories, budget, onboarding, autoPayNotices] = await Promise.all([
     getDashboardData(month),
     getPeopleOverview(month),
     getCategoryTotals(month),
     getMonthlyBudget(month),
     getOnboardingStatus(),
+    getAutoPayNotices(),
   ])
 
   const spent = Number(data.totalCreditSpending) + Number(data.totalDebitSpending)
@@ -86,6 +91,7 @@ async function DashboardContent({ month }: { month: string }) {
 
   return (
     <div className="space-y-5">
+      <AutoPayNotices notices={autoPayNotices} />
       <OnboardingChecklist status={onboarding} />
 
       {/* Saldo e números do mês */}
