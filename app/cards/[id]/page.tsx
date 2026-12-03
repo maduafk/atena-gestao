@@ -314,6 +314,7 @@ export default function CardDetailPage() {
         {/* Current Month Banner */}
         <div className="relative isolate overflow-hidden bg-ink text-white ring-1 ring-white/[0.06] shadow-soft-lg rounded-2xl p-4 sm:p-5 mb-6 flex items-center justify-between gap-3">
           <div aria-hidden="true" className="pointer-events-none absolute -top-20 -left-10 -z-10 h-48 w-48 rounded-full bg-primary-400/20 blur-3xl" />
+          <img src="/brand/coins-white.png" alt="" aria-hidden="true" className="pointer-events-none absolute right-36 -bottom-8 -z-10 hidden sm:block h-24 w-24 -rotate-12 opacity-[0.1]" />
           <div className="min-w-0">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/55">Visualizando fatura de</p>
             <p className="mt-0.5 font-display text-xl sm:text-2xl font-semibold tracking-[-0.02em] first-letter:uppercase">{displayMonth}</p>

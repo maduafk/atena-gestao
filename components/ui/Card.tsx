@@ -55,10 +55,10 @@ export function CardStat({ label, value, variant = 'default', hint }: CardStatPr
 export function EmptyState({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="text-center py-10 px-4">
-      <div className="mx-auto mb-3 h-12 w-12 rounded-2xl bg-primary-400/15 ring-1 ring-primary-500/25 flex items-center justify-center">
-        <svg className="h-6 w-6 text-primary-700 dark:text-primary-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 13V7a2 2 0 00-2-2H6a2 2 0 00-2 2v6m16 0v4a2 2 0 01-2 2H6a2 2 0 01-2-2v-4m16 0h-4l-2 2h-4l-2-2H4" />
-        </svg>
+      {/* Moedinhas da marca (desenho à mão) */}
+      <div className="mx-auto mb-3 h-16 w-16" aria-hidden="true">
+        <img src="/brand/coins.png" alt="" width={480} height={471} className="h-full w-full object-contain opacity-80 dark:hidden" />
+        <img src="/brand/coins-white.png" alt="" width={480} height={471} className="hidden h-full w-full object-contain opacity-70 dark:block" />
       </div>
       <p className="font-display font-semibold text-ink dark:text-stone-100">{title}</p>
       {text && <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{text}</p>}

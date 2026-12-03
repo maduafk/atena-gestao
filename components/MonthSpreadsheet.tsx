@@ -1,5 +1,6 @@
 'use client'
 
+import { addBrandLogo } from '@/lib/pdf-brand'
 import { useState, useEffect } from 'react'
 import * as XLSX from 'xlsx'
 import jsPDF from 'jspdf'
@@ -86,7 +87,7 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
     XLSX.writeFile(workbook, `extrato-${month}.xlsx`)
   }
 
-  const downloadPDF = () => {
+  const downloadPDF = async () => {
     if (!data) return
 
     // Calculate totals
@@ -116,6 +117,7 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
     doc.setFontSize(22)
     doc.setFont('helvetica', 'bold')
     doc.text('Extrato Financeiro', 15, 20)
+    await addBrandLogo(doc)
 
     // Linha separadora
     doc.setDrawColor(200, 200, 200)

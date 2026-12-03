@@ -93,7 +93,7 @@ async function DashboardContent({ month }: { month: string }) {
         <div className="relative isolate overflow-hidden rounded-2xl p-5 sm:p-6 bg-ink text-white shadow-soft-lg ring-1 ring-white/[0.06]">
           {/* brilho verde e a nota da marca, de enfeite */}
           <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-16 -z-10 h-64 w-64 rounded-full bg-primary-400/25 blur-3xl" />
-          <img src="/brand/icon.png" alt="" aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-7 -z-10 h-32 w-32 rotate-12 opacity-[0.18]" />
+          <img src="/brand/coins-white.png" alt="" aria-hidden="true" className="pointer-events-none absolute -right-4 -bottom-6 -z-10 h-32 w-32 rotate-12 opacity-[0.14]" />
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-primary-400 shadow-[0_0_0_4px_rgb(126_217_87/0.18)]" aria-hidden="true" />
             <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-white/60">Saldo do mês</p>

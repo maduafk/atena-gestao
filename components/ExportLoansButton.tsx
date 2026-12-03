@@ -1,5 +1,6 @@
 'use client'
 
+import { addBrandLogo } from '@/lib/pdf-brand'
 import { useState } from 'react'
 import { exportLoansByBorrower } from '@/lib/actions/dashboard'
 import jsPDF from 'jspdf'
@@ -39,6 +40,7 @@ export default function ExportLoansButton({ month, borrowerName }: ExportLoansBu
       doc.setFontSize(20)
       doc.setFont('helvetica', 'bold')
       doc.text('Cobrança do mês', 15, 20)
+      await addBrandLogo(doc)
 
       doc.setDrawColor(200, 200, 200)
       doc.setLineWidth(0.5)
