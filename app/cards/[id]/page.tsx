@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams, useParams } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
+import CardArt from '@/components/CardArt'
+import LoanDetailModal from '@/components/LoanDetailModal'
 import MonthSelector from '@/components/MonthSelector'
 import Card, { CardStat } from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
@@ -69,6 +71,7 @@ export default function CardDetailPage() {
   const [selectedLoan, setSelectedLoan] = useState<LoanData | null>(null)
   const [deleteLoanModalOpen, setDeleteLoanModalOpen] = useState(false)
   const [loanToDelete, setLoanToDelete] = useState<LoanData | null>(null)
+  const [openLoanId, setOpenLoanId] = useState<string | null>(null)
   const [selectedBorrower, setSelectedBorrower] = useState<string>('')
   const [isAdmin, setIsAdmin] = useState(false)
 
@@ -299,6 +302,9 @@ export default function CardDetailPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
               </svg>
             </Link>
+            <div className="w-20 sm:w-24 shrink-0">
+              <CardArt design={card.design} color={card.color} className="!rounded-lg" />
+            </div>
             <div>
               <h1 className="text-2xl font-bold text-stone-800 dark:text-white">{card.name}</h1>
               <p className="text-sm text-stone-500 dark:text-stone-400">
@@ -605,8 +611,13 @@ export default function CardDetailPage() {
             ) : (
               <ul className="divide-y divide-black/[0.05] dark:divide-white/[0.06] border-t border-black/[0.05] dark:border-white/[0.06]">
                 {visibleLoans.map((loan) => (
-                  <li key={loan.id} className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-3.5">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <li key={loan.id} className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-3.5 hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
+                    <button
+                      type="button"
+                      onClick={() => setOpenLoanId(loan.id)}
+                      className="flex items-center gap-3 min-w-0 flex-1 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                      title="Abrir empréstimo"
+                    >
                       <span className="h-9 w-9 shrink-0 rounded-full bg-stone-100 dark:bg-white/[0.06] text-stone-700 dark:text-stone-200 flex items-center justify-center text-sm font-bold">
                         {loan.borrowerName.charAt(0).toUpperCase()}
                       </span>
@@ -620,7 +631,8 @@ export default function CardDetailPage() {
                           {loan.installments > 1 && ` em ${loan.installments}x · ${loan.installmentsPassed} de ${loan.installments} parcelas já passaram`}
                         </p>
                       </div>
-                    </div>
+                      <svg className="ml-auto h-4 w-4 shrink-0 text-stone-300 dark:text-stone-600 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                    </button>
                     <div className="flex items-center gap-3 sm:justify-end">
                       {loan.status === 'paid' ? (
                         <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Quitado</span>
@@ -1065,6 +1077,14 @@ export default function CardDetailPage() {
             )}
           </form>
         </Modal>
+
+        <LoanDetailModal
+          loanId={openLoanId}
+          onClose={() => setOpenLoanId(null)}
+          onChanged={() => loadData()}
+          onPay={(loan) => { setOpenLoanId(null); setSelectedLoan(loan); setFormError(null); setLoanPaymentModalOpen(true) }}
+          onDelete={(loan) => { setOpenLoanId(null); setLoanToDelete(loan); setDeleteLoanModalOpen(true) }}
+        />
 
         {/* Loan Payment Modal */}
         <Modal

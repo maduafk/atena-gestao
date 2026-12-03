@@ -5,8 +5,8 @@ import { verifySession } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { Decimal } from '@prisma/client/runtime/library'
 import DecimalJS from 'decimal.js'
-import { getLoanBalances, matchLoanPurchases } from '@/lib/loan-balance'
-import { getStatementMonthForPurchase, splitIntoInstallments, addMonths, parseLocalDate } from '@/lib/utils'
+import { getLoanBalances, loanPurchaseDescription, matchLoanPurchases } from '@/lib/loan-balance'
+import { getStatementMonthForPurchase, splitIntoInstallments, addMonths, parseLocalDate, getCurrentStatementMonthForCard, formatMonthDisplay } from '@/lib/utils'
 import {
   sanitizeString,
   sanitizeDescription,
@@ -318,6 +318,180 @@ export async function deleteLoan(loanId: string) {
       await tx.cardPurchase.delete({ where: { id: purchaseId } })
     }
     await tx.cardLoan.delete({ where: { id: loanId } })
+  })
+
+  revalidatePath(`/cards/${loan.cardId}`)
+  revalidatePath('/people')
+  revalidatePath('/')
+}
+
+// ---------- ver e editar um empréstimo ----------
+
+export type LoanInstallmentState = 'paid' | 'unpaid' | 'current' | 'future'
+
+export interface LoanDetail extends LoanData {
+  cardName: string
+  schedule: { number: number; month: string; label: string; amount: string; state: LoanInstallmentState }[]
+}
+
+const utcMonthKey = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
+const localMonthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+
+/** Um empréstimo com as parcelas mês a mês: o que já passou (pago), o que foi marcado como não pago e o que vem. */
+export async function getLoanDetail(loanId: string): Promise<LoanDetail> {
+  const session = await verifySession()
+  if (!session) throw new Error('Não autorizado')
+  if (!validateUUID(loanId).valid) throw new Error('Empréstimo inválido')
+
+  const loan = await prisma.cardLoan.findFirst({ where: { id: loanId, userId: session.userId } })
+  if (!loan) throw new Error('Empréstimo não encontrado')
+  const card = await prisma.card.findFirst({ where: { id: loan.cardId, userId: session.userId }, select: { name: true, closingDay: true } })
+
+  const balance = (await getLoanBalances(session.userId, [loan])).get(loan.id)!
+  const [installments, flags] = balance.purchaseId
+    ? await Promise.all([
+        prisma.cardInstallment.findMany({
+          where: { userId: session.userId, purchaseId: balance.purchaseId },
+          orderBy: { installmentNumber: 'asc' },
+          select: { id: true, installmentNumber: true, amount: true, statementMonth: true },
+        }),
+        prisma.unpaidCharge.findMany({ where: { userId: session.userId, sourceType: 'loan_installment' }, select: { sourceId: true } }),
+      ])
+    : [[], []]
+  const unpaid = new Set(flags.map(flag => flag.sourceId))
+  const current = localMonthKey(getCurrentStatementMonthForCard(card?.closingDay ?? 1))
+
+  return {
+    id: loan.id,
+    cardId: loan.cardId,
+    cardName: card?.name ?? '',
+    borrowerName: loan.borrowerName,
+    description: loan.description,
+    amount: loan.amount.toString(),
+    loanDate: loan.loanDate,
+    paidAmount: balance.paid.toFixed(2),
+    paidAt: loan.paidAt,
+    status: balance.status,
+    remainingAmount: balance.remaining.toFixed(2),
+    installments: balance.installments,
+    installmentsPassed: balance.installmentsPassed,
+    createdAt: loan.createdAt,
+    schedule: installments.map(item => {
+      const month = utcMonthKey(item.statementMonth)
+      const [y, m] = month.split('-').map(Number)
+      const state: LoanInstallmentState = month < current ? (unpaid.has(item.id) ? 'unpaid' : 'paid') : month === current ? 'current' : 'future'
+      return { number: item.installmentNumber, month, label: formatMonthDisplay(new Date(y, m - 1, 1)), amount: item.amount.toString(), state }
+    }),
+  }
+}
+
+export interface UpdateLoanInput {
+  loanId: string
+  borrowerName: string
+  description: string
+  amount: string
+  loanDate: string
+  installments: number
+}
+
+/**
+ * Corrige um empréstimo. Nome e item mudam junto na compra do cartão.
+ * Valor, data ou parcelas refazem as parcelas na fatura, mantendo o que já estava pago
+ * ou marcado como "não pagou" no mesmo mês.
+ */
+export async function updateLoan(data: UpdateLoanInput) {
+  const session = await verifySession()
+  if (!session) throw new Error('Não autorizado')
+  if (!validateUUID(data.loanId).valid) throw new Error('Empréstimo inválido')
+
+  const borrowerName = sanitizeString(data.borrowerName).slice(0, 100)
+  const description = sanitizeDescription(data.description)
+  const amountStr = sanitizeMoneyValue(data.amount)
+  if (!borrowerName || borrowerName.length < 2) throw new Error('Nome deve ter pelo menos 2 caracteres')
+  if (!description || description.length < 2) throw new Error('Descrição deve ter pelo menos 2 caracteres')
+  const amountValidation = validateMoneyValue(amountStr)
+  if (!amountValidation.valid) throw new Error(amountValidation.error)
+  const dateValidation = validateDate(data.loanDate)
+  if (!dateValidation.valid) throw new Error(dateValidation.error)
+  const installments = Math.trunc(Number(data.installments) || 1)
+  if (installments < 1 || installments > 48) throw new Error('Número de parcelas deve ser entre 1 e 48')
+
+  const loan = await prisma.cardLoan.findFirst({ where: { id: data.loanId, userId: session.userId } })
+  if (!loan) throw new Error('Empréstimo não encontrado')
+  const card = await prisma.card.findFirst({ where: { id: loan.cardId, userId: session.userId } })
+  if (!card) throw new Error('Cartão não encontrado')
+
+  const amount = new DecimalJS(amountStr)
+  const loanDate = parseLocalDate(data.loanDate)
+  // Já recebido à mão não passa do valor novo.
+  const manualPaid = DecimalJS.min(new DecimalJS(loan.paidAmount.toString()), amount)
+
+  await prisma.$transaction(async tx => {
+    const purchaseId = (await matchLoanPurchases(tx, session.userId, [loan])).get(loan.id)
+    if (purchaseId) {
+      const purchase = await tx.cardPurchase.findUnique({ where: { id: purchaseId } })
+      const old = await tx.cardInstallment.findMany({
+        where: { purchaseId },
+        select: { id: true, statementMonth: true, status: true, amount: true },
+      })
+      const sameDay = purchase && purchase.purchaseDate.toISOString().slice(0, 10) === data.loanDate
+      const changed = !purchase || !amount.equals(purchase.amountTotal.toString()) || !sameDay || old.length !== installments
+
+      if (changed) {
+        const flags = await tx.unpaidCharge.findMany({
+          where: { userId: session.userId, sourceType: 'loan_installment', sourceId: { in: old.map(item => item.id) } },
+        })
+        const oldByMonth = new Map(old.map(item => [utcMonthKey(item.statementMonth), item]))
+        const flagByInstallment = new Map(flags.map(flag => [flag.sourceId, flag]))
+        await tx.unpaidCharge.deleteMany({ where: { id: { in: flags.map(flag => flag.id) } } })
+        await tx.cardInstallment.deleteMany({ where: { purchaseId } })
+
+        const base = getStatementMonthForPurchase(loanDate, card.closingDay)
+        const parts = splitIntoInstallments(amount, installments)
+        for (let i = 0; i < installments; i++) {
+          const statementMonth = addMonths(base, i)
+          const previous = oldByMonth.get(localMonthKey(statementMonth))
+          const created = await tx.cardInstallment.create({
+            data: {
+              userId: session.userId,
+              cardId: loan.cardId,
+              purchaseId,
+              installmentNumber: i + 1,
+              amount: new Decimal(parts[i].toString()),
+              statementMonth,
+              status: previous?.status ?? 'open',
+            },
+          })
+          const flag = previous ? flagByInstallment.get(previous.id) : undefined
+          if (flag) {
+            await tx.unpaidCharge.create({
+              data: { userId: session.userId, sourceType: 'loan_installment', sourceId: created.id, statementMonth: flag.statementMonth },
+            })
+          }
+        }
+      }
+
+      await tx.cardPurchase.update({
+        where: { id: purchaseId },
+        data: {
+          description: loanPurchaseDescription(borrowerName, description),
+          amountTotal: new Decimal(amount.toString()),
+          purchaseDate: loanDate,
+          installments,
+        },
+      })
+    }
+
+    await tx.cardLoan.update({
+      where: { id: loan.id },
+      data: {
+        borrowerName,
+        description,
+        amount: new Decimal(amount.toString()),
+        loanDate,
+        paidAmount: new Decimal(manualPaid.toString()),
+      },
+    })
   })
 
   revalidatePath(`/cards/${loan.cardId}`)

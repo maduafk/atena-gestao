@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/db'
 import DecimalJS from 'decimal.js'
 import { monthChargesFor, MonthCharge } from '@/lib/charges-data'
-import { addMonths, getClosingDate, parseStatementMonth } from '@/lib/utils'
+import { addMonths, getClosingDate, getCurrentStatementMonthForCard as getCurrentStatementMonth, parseStatementMonth } from '@/lib/utils'
 import { buildWeeklyPlan, WeeklyPlan } from '@/lib/weekly'
 import { getLoanBalances } from '@/lib/loan-balance'
 
@@ -148,3 +148,121 @@ export async function peopleOverviewFor(userId: string, statementMonth: string):
     .sort((a, b) => Number(b.monthTotal) - Number(a.monthTotal) || a.personName.localeCompare(b.personName, 'pt-BR'))
 }
 
+
+// ---------- tudo o que uma pessoa deve (não só o mês) ----------
+
+export type DebtInstallmentState = 'paid' | 'unpaid' | 'current' | 'future'
+
+export interface DebtItem {
+  kind: 'loan' | 'receivable'
+  description: string
+  date: string // compra (empréstimo) ou 1º vencimento (a receber)
+  total: string
+  paid: string
+  remaining: string
+  installments: { number: number; of: number; month: string; amount: string; state: DebtInstallmentState }[]
+}
+
+export interface PersonDebts {
+  items: DebtItem[]
+  upcoming: { month: string; amount: string }[] // meses depois do atual, com quanto cai em cada
+  totalPaid: string
+  totalRemaining: string
+}
+
+const utcMonth = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
+const utcDay = (date: Date) => date.toISOString().slice(0, 10)
+const localMonth = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+
+/**
+ * Tudo o que essa pessoa deve a quem tem o userId: cada empréstimo e cada "a receber",
+ * com as parcelas mês a mês. Mesma regra das Cobranças: parcela de fatura que já passou
+ * e não foi marcada como "não pagou" conta como paga.
+ */
+export async function personDebtsFor(userId: string, personName: string, statementMonth: string): Promise<PersonDebts> {
+  const personKey = key(personName)
+  const [allLoans, allReceivables, cards, flags] = await Promise.all([
+    prisma.cardLoan.findMany({ where: { userId }, orderBy: { loanDate: 'asc' } }),
+    prisma.receivable.findMany({ where: { userId }, include: { installmentsList: { orderBy: { installmentNumber: 'asc' } } } }),
+    prisma.card.findMany({ where: { userId }, select: { id: true, closingDay: true } }),
+    prisma.unpaidCharge.findMany({ where: { userId }, select: { sourceType: true, sourceId: true } }),
+  ])
+  const loans = allLoans.filter(loan => key(loan.borrowerName) === personKey)
+  const receivables = allReceivables.filter(item => key(item.personName) === personKey)
+  const unpaid = new Set(flags.map(flag => `${flag.sourceType}:${flag.sourceId}`))
+  const currentByCard = new Map(cards.map(card => [card.id, localMonth(getCurrentStatementMonth(card.closingDay))]))
+
+  const balances = await getLoanBalances(userId, loans)
+  const purchaseIds = Array.from(balances.values()).map(balance => balance.purchaseId).filter((id): id is string => Boolean(id))
+  const loanInstallments = purchaseIds.length > 0
+    ? await prisma.cardInstallment.findMany({
+        where: { userId, purchaseId: { in: purchaseIds } },
+        orderBy: { installmentNumber: 'asc' },
+        select: { id: true, purchaseId: true, installmentNumber: true, amount: true, statementMonth: true },
+      })
+    : []
+
+  const items: DebtItem[] = []
+  const upcoming = new Map<string, DecimalJS>()
+  const addUpcoming = (month: string, amount: DecimalJS) => {
+    if (month > statementMonth && amount.greaterThan(0)) upcoming.set(month, (upcoming.get(month) ?? new DecimalJS(0)).plus(amount))
+  }
+
+  for (const loan of loans) {
+    const balance = balances.get(loan.id)!
+    const current = currentByCard.get(loan.cardId) ?? statementMonth
+    const own = loanInstallments.filter(item => item.purchaseId === balance.purchaseId)
+    items.push({
+      kind: 'loan',
+      description: loan.description,
+      date: utcDay(loan.loanDate),
+      total: new DecimalJS(loan.amount.toString()).toFixed(2),
+      paid: balance.paid.toFixed(2),
+      remaining: balance.remaining.toFixed(2),
+      installments: own.map(item => {
+        const month = utcMonth(item.statementMonth)
+        const state: DebtInstallmentState = month < current
+          ? (unpaid.has(`loan_installment:${item.id}`) ? 'unpaid' : 'paid')
+          : month === current ? 'current' : 'future'
+        if (state === 'future' && balance.status !== 'paid') addUpcoming(month, new DecimalJS(item.amount.toString()))
+        return { number: item.installmentNumber, of: own.length, month, amount: item.amount.toString(), state }
+      }),
+    })
+  }
+
+  for (const receivable of receivables) {
+    const total = new DecimalJS(receivable.amountTotal.toString())
+    const paid = DecimalJS.min(new DecimalJS(receivable.paidAmount.toString()), total)
+    items.push({
+      kind: 'receivable',
+      description: receivable.description,
+      date: utcDay(receivable.dueDate),
+      total: total.toFixed(2),
+      paid: paid.toFixed(2),
+      remaining: total.minus(paid).toFixed(2),
+      installments: receivable.installmentsList.map(item => {
+        const month = utcMonth(item.dueDate)
+        const left = new DecimalJS(item.amount.toString()).minus(item.paidAmount.toString())
+        const state: DebtInstallmentState = item.status === 'paid' || left.lessThanOrEqualTo(0)
+          ? 'paid'
+          : month < statementMonth || unpaid.has(`receivable_installment:${item.id}`) ? 'unpaid' : month === statementMonth ? 'current' : 'future'
+        if (state === 'future') addUpcoming(month, left)
+        return { number: item.installmentNumber, of: receivable.installmentsList.length, month, amount: item.amount.toString(), state }
+      }),
+    })
+  }
+
+  // Em aberto primeiro (o que falta mais), depois os quitados do mais novo para o mais antigo.
+  items.sort((a, b) => {
+    const openA = Number(a.remaining) > 0 ? 0 : 1
+    const openB = Number(b.remaining) > 0 ? 0 : 1
+    return openA - openB || (openA === 0 ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date))
+  })
+
+  return {
+    items,
+    upcoming: Array.from(upcoming.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([month, amount]) => ({ month, amount: amount.toFixed(2) })),
+    totalPaid: items.reduce((sum, item) => sum.plus(item.paid), new DecimalJS(0)).toFixed(2),
+    totalRemaining: items.reduce((sum, item) => sum.plus(item.remaining), new DecimalJS(0)).toFixed(2),
+  }
+}

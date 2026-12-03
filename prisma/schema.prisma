@@ -74,6 +74,7 @@ model Card {
   closingDay   Int               @map("closing_day")
   dueDay       Int               @map("due_day")
   color        String            @default("#3d8585")
+  design       Int? // modelo de cartão (1 a 7, imagens em /public/cards); cada um só em um cartão
   createdAt    DateTime          @default(now()) @map("created_at")
   installments CardInstallment[]
   loans        CardLoan[]
@@ -82,6 +83,7 @@ model Card {
   autopaySkips StatementAutopaySkip[]
   user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, design])
   @@index([userId])
   @@map("cards")
 }

@@ -3,7 +3,7 @@
 import { prisma } from '@/lib/db'
 import { verifySession } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
-import { peopleOverviewFor, key } from '@/lib/people-data'
+import { peopleOverviewFor, personDebtsFor, key, DebtItem } from '@/lib/people-data'
 import { formatMonthDisplay, formatStatementMonth, getCurrentStatementMonthForCard, parseStatementMonth } from '@/lib/utils'
 import { sanitizeDescription, validateEmail, validateUUID } from '@/lib/security'
 import { WeeklyPlan } from '@/lib/weekly'
@@ -37,6 +37,10 @@ export interface DebtView {
   weekly: WeeklyPlan | null
   charges: { description: string; amount: string; installmentLabel: string; carried: boolean; originLabel: string }[]
   payments: { amount: string; paymentDate: string }[]
+  // Tudo, não só o mês: cada compra com as parcelas e quanto cai nos próximos meses.
+  items: DebtItem[]
+  upcoming: { month: string; amount: string }[]
+  totalPaid: string
 }
 
 async function sessionUser() {
@@ -143,6 +147,7 @@ export async function getMyDebts(): Promise<DebtView[]> {
     const card = await prisma.card.findFirst({ where: { userId: link.ownerUserId }, select: { closingDay: true }, orderBy: { createdAt: 'asc' } })
     const month = formatStatementMonth(card ? getCurrentStatementMonthForCard(card.closingDay) : new Date())
     const person = (await peopleOverviewFor(link.ownerUserId, month)).find(item => key(item.personName) === key(link.personName))
+    const debts = await personDebtsFor(link.ownerUserId, link.personName, month)
 
     views.push({
       linkId: link.id,
@@ -164,6 +169,9 @@ export async function getMyDebts(): Promise<DebtView[]> {
         originLabel: charge.originLabel,
       })),
       payments: (person?.payments ?? []).map(payment => ({ amount: payment.amount, paymentDate: payment.paymentDate })),
+      items: debts.items,
+      upcoming: debts.upcoming,
+      totalPaid: debts.totalPaid,
     })
   }
   return views

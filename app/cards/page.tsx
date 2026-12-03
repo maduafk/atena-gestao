@@ -7,6 +7,9 @@ import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import CardFormModal from '@/components/CardFormModal'
+import CardArt from '@/components/CardArt'
+import PageHeader from '@/components/PageHeader'
+import { MAX_CARDS } from '@/lib/card-designs'
 import { CardData, getCards, deleteCard } from '@/lib/actions/cards'
 import { formatCurrency } from '@/lib/utils'
 import Link from 'next/link'
@@ -76,19 +79,24 @@ export default function CardsPage() {
     }
   }
 
+  const full = cards.length >= MAX_CARDS
+
   return (
     <div className="min-h-screen">
       <Navbar isAdmin={isAdmin} />
       <main className="max-w-7xl mx-auto px-4 py-6">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-semibold text-stone-800 dark:text-stone-100">Cartões de Crédito</h1>
-          <Button onClick={() => handleOpenModal()}>
-            <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v16m8-8H4" />
-            </svg>
-            Novo Cartão
-          </Button>
-        </div>
+        <PageHeader
+          title="Cartões"
+          subtitle={`Um modelo para cada cartão: dá para ter até ${MAX_CARDS}. ${cards.length > 0 ? `Você tem ${cards.length}.` : ''}`}
+          actions={
+            <Button onClick={() => handleOpenModal()} disabled={loading || full} title={full ? `Você já tem ${MAX_CARDS} cartões, o máximo` : undefined}>
+              <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v16m8-8H4" />
+              </svg>
+              Novo cartão
+            </Button>
+          }
+        />
 
         {loading ? (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -109,75 +117,51 @@ export default function CardsPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
               </svg>
               <h3 className="text-lg font-medium text-stone-800 dark:text-stone-100 mb-2">Nenhum cartão cadastrado</h3>
-              <p className="text-stone-500 dark:text-stone-400 mb-4">Comece adicionando seu primeiro cartão de crédito.</p>
-              <Button onClick={() => handleOpenModal()}>Adicionar Cartão</Button>
+              <p className="text-stone-500 dark:text-stone-400 mb-4">Cadastre o cartão primeiro: é com ele que as faturas e as parcelas funcionam.</p>
+              <Button onClick={() => handleOpenModal()}>Cadastrar cartão</Button>
             </div>
           </Card>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-7">
             {cards.map((card) => (
-              <Link 
-                key={card.id} 
-                href={`/cards/${card.id}`}
-                className="group block"
-              >
-                <div 
-                  className="relative rounded-2xl p-5 hover-lift overflow-hidden"
-                  style={{ backgroundColor: card.color || '#1a1a1a' }}
-                >
-                  {/* Shine effect */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
-                  
-                  {/* Card chip */}
-                  <div className="flex items-start justify-between mb-8">
-                    <div className="w-10 h-7 rounded bg-gradient-to-br from-amber-300 to-amber-500 shadow-sm" />
-                    <div className="flex gap-1">
-                      <button
-                        onClick={(e) => {
-                          e.preventDefault()
-                          handleOpenModal(card)
-                        }}
-                        className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
-                        title="Editar"
-                      >
-                        <svg className="w-4 h-4 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                        </svg>
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.preventDefault()
-                          handleDelete(card)
-                        }}
-                        className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
-                        title="Excluir"
-                      >
-                        <svg className="w-4 h-4 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Card name and limit */}
-                  <div className="mb-6">
-                    <h3 className="font-semibold text-white text-lg mb-1">{card.name}</h3>
-                    <p className="text-white/70 text-sm">Limite: {formatCurrency(card.creditLimit)}</p>
-                  </div>
-
-                  {/* Dates */}
-                  <div className="flex justify-between text-sm">
-                    <div>
-                      <p className="text-white/50 text-xs">Fechamento</p>
-                      <p className="text-white font-medium">Dia {card.closingDay}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-white/50 text-xs">Vencimento</p>
-                      <p className="text-white font-medium">Dia {card.dueDay}</p>
-                    </div>
+              <div key={card.id}>
+                <Link href={`/cards/${card.id}`} className="block hover-lift rounded-2xl" aria-label={`Abrir cartão ${card.name}`}>
+                  <CardArt design={card.design} color={card.color} name={card.name} />
+                </Link>
+                <div className="mt-3 flex items-start justify-between gap-2 px-0.5">
+                  <Link href={`/cards/${card.id}`} className="min-w-0">
+                    <p className="font-display text-lg font-semibold text-ink dark:text-stone-50 truncate">{card.name}</p>
+                    <p className="text-xs text-stone-500 dark:text-stone-400">
+                      Fecha dia {card.closingDay} · vence dia {card.dueDay} · limite {formatCurrency(card.creditLimit)}
+                    </p>
+                  </Link>
+                  <div className="flex shrink-0 gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenModal(card)}
+                      className="p-2 rounded-lg text-stone-400 hover:text-ink hover:bg-black/[0.05] dark:hover:text-white dark:hover:bg-white/[0.06]"
+                      title="Editar"
+                      aria-label={`Editar ${card.name}`}
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(card)}
+                      className="p-2 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                      title="Excluir"
+                      aria-label={`Excluir ${card.name}`}
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
                   </div>
                 </div>
-              </Link>
+                {!card.design && (
+                  <button type="button" onClick={() => handleOpenModal(card)} className="mt-1 px-0.5 text-xs font-semibold text-primary-700 dark:text-primary-400 hover:underline">
+                    Escolher o modelo deste cartão →
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         )}
@@ -185,6 +169,7 @@ export default function CardsPage() {
         <CardFormModal
           isOpen={modalOpen}
           card={editingCard}
+          takenDesigns={cards.filter(card => card.design && card.id !== editingCard?.id).map(card => ({ design: card.design!, name: card.name }))}
           onClose={handleCloseModal}
           onSaved={() => { handleCloseModal(); loadCards() }}
         />

@@ -25,6 +25,7 @@ interface CardOption {
   closingDay: number
   dueDay: number
   color: string
+  design: number | null
 }
 
 const BANK_WORDS = ['nubank', 'inter', 'itau', 'bradesco', 'santander', 'c6', 'picpay', 'mercado pago', 'caixa', 'next', 'neon', 'xp', 'btg', 'original', 'pan', 'will']
@@ -44,27 +45,28 @@ function guessCard(cards: CardOption[], fileName: string, format: ParseResult['f
  * Mês da fatura (o mês em que ela fecha).
  * Nubank põe o vencimento no nome do arquivo; nos outros, usa a compra à vista mais recente.
  */
-const BANK_NAMES: Record<string, { name: string; color?: string }> = {
-  nubank: { name: 'Nubank', color: '#8b5cf6' },
-  inter: { name: 'Inter', color: '#f59e0b' },
-  itau: { name: 'Itaú', color: '#f59e0b' },
-  bradesco: { name: 'Bradesco', color: '#ef4444' },
-  santander: { name: 'Santander', color: '#ef4444' },
-  c6: { name: 'C6', color: '#1a1a1a' },
-  picpay: { name: 'PicPay', color: '#10b981' },
-  'mercado pago': { name: 'Mercado Pago', color: '#06b6d4' },
-  caixa: { name: 'Caixa', color: '#3b82f6' },
-  next: { name: 'Next', color: '#10b981' },
-  neon: { name: 'Neon', color: '#06b6d4' },
-  xp: { name: 'XP', color: '#1a1a1a' },
-  btg: { name: 'BTG', color: '#3b82f6' },
-  original: { name: 'Original', color: '#10b981' },
-  pan: { name: 'Pan', color: '#3b82f6' },
-  will: { name: 'Will Bank', color: '#f59e0b' },
+// Modelo sugerido pela cor do banco (o roxo para o Nubank, o laranja para o Inter…).
+const BANK_NAMES: Record<string, { name: string; design?: number }> = {
+  nubank: { name: 'Nubank', design: 1 },
+  inter: { name: 'Inter', design: 5 },
+  itau: { name: 'Itaú', design: 5 },
+  bradesco: { name: 'Bradesco', design: 7 },
+  santander: { name: 'Santander', design: 7 },
+  c6: { name: 'C6', design: 3 },
+  picpay: { name: 'PicPay', design: 6 },
+  'mercado pago': { name: 'Mercado Pago', design: 2 },
+  caixa: { name: 'Caixa', design: 2 },
+  next: { name: 'Next', design: 6 },
+  neon: { name: 'Neon', design: 2 },
+  xp: { name: 'XP', design: 3 },
+  btg: { name: 'BTG', design: 2 },
+  original: { name: 'Original', design: 6 },
+  pan: { name: 'Pan', design: 2 },
+  will: { name: 'Will Bank', design: 5 },
 }
 
-/** Sugestão de nome e cor para o cartão novo, pelo nome do arquivo (ex.: Nubank_2026-12-23.csv → Nubank). */
-function suggestCard(fileName: string, format: ParseResult['format'] | null): { name: string; color?: string } {
+/** Sugestão de nome e modelo para o cartão novo, pelo nome do arquivo (ex.: Nubank_2026-12-23.csv → Nubank). */
+function suggestCard(fileName: string, format: ParseResult['format'] | null): { name: string; design?: number } {
   if (format === 'nubank-fatura' || format === 'nubank-conta') return BANK_NAMES.nubank
   const words = ` ${normalizeText(fileName).replace(/[^a-z0-9]+/g, ' ')} `
   const bank = BANK_WORDS.find(word => words.includes(` ${word} `))
@@ -569,7 +571,8 @@ export default function ImportWizard({ cards: initialCards }: { cards: CardOptio
         }}
         onSaved={onCardCreated}
         defaultName={suggestion.name}
-        defaultColor={suggestion.color}
+        defaultDesign={suggestion.design}
+        takenDesigns={cards.filter(card => card.design).map(card => ({ design: card.design!, name: card.name }))}
         intro={
           <p className="rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200 dark:border-primary-900/60 p-3 text-sm text-stone-700 dark:text-stone-200">
             Para importar a fatura, cadastre o cartão dela. Os dias de fechamento e vencimento estão no app do banco.
