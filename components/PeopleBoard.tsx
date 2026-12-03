@@ -9,7 +9,7 @@ import Input from '@/components/ui/Input'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import PersonCharges from '@/components/PersonCharges'
 import ExportLoansButton from '@/components/ExportLoansButton'
-import { PersonOverview, addPastWeekPayments, addPersonPayment, deletePersonPayment, savePersonPlan } from '@/lib/actions/people'
+import { PersonOverview, addPastWeekPayments, addPersonPayment, archivePerson, deletePersonPayment, restorePerson, savePersonPlan } from '@/lib/actions/people'
 import { WEEKDAY_NAMES } from '@/lib/weekly'
 import { formatCurrency } from '@/lib/utils'
 
@@ -25,7 +25,7 @@ function todayKey() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
-export default function PeopleBoard({ month, people }: { month: string; people: PersonOverview[] }) {
+export default function PeopleBoard({ month, people, archived = [] }: { month: string; people: PersonOverview[]; archived?: string[] }) {
   const totalMonth = people.reduce((sum, person) => sum + Number(person.monthTotal), 0)
   const totalPaid = people.reduce((sum, person) => sum + Math.min(Number(person.paidThisMonth), Number(person.monthTotal)), 0)
   const totalOwed = people.reduce((sum, person) => sum + Number(person.totalOwed), 0)
@@ -33,12 +33,15 @@ export default function PeopleBoard({ month, people }: { month: string; people: 
 
   if (people.length === 0) {
     return (
-      <Card>
-        <EmptyState
-          title="Ninguém para cobrar"
-          text="Quando você registrar um empréstimo do cartão ou um valor a receber, a pessoa aparece aqui."
-        />
-      </Card>
+      <div className="space-y-5">
+        <Card>
+          <EmptyState
+            title="Ninguém para cobrar"
+            text="Quando você registrar um empréstimo do cartão ou um valor a receber, a pessoa aparece aqui."
+          />
+        </Card>
+        <ArchivedPeople names={archived} />
+      </div>
     )
   }
 
@@ -56,6 +59,51 @@ export default function PeopleBoard({ month, people }: { month: string; people: 
           <PersonCard key={person.personName} month={month} person={person} />
         ))}
       </div>
+
+      <ArchivedPeople names={archived} />
+    </div>
+  )
+}
+
+/** Pessoas tiradas da lista: dá para trazer de volta. */
+function ArchivedPeople({ names }: { names: string[] }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  if (names.length === 0) return null
+
+  const restore = async (personName: string) => {
+    setBusy(personName)
+    try {
+      await restorePerson({ personName })
+      router.refresh()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="panel p-4">
+      <button type="button" onClick={() => setOpen(value => !value)} className="flex w-full items-center justify-between gap-2 text-left" aria-expanded={open}>
+        <span>
+          <span className="font-display font-semibold text-ink dark:text-stone-100">Tiradas da lista</span>
+          <span className="ml-2 text-sm text-stone-500 dark:text-stone-400">{names.length} pessoa{names.length === 1 ? '' : 's'}</span>
+        </span>
+        <svg className={`h-4 w-4 text-stone-400 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+      </button>
+      {open && (
+        <>
+          <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">O histórico delas continua guardado. Se pegarem algo de novo, voltam sozinhas.</p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {names.map(name => (
+              <li key={name} className="flex items-center gap-2 rounded-xl border border-black/[0.07] dark:border-white/[0.07] bg-stone-50/80 dark:bg-white/[0.02] pl-3 pr-1 py-1">
+                <span className="text-sm text-stone-700 dark:text-stone-200">{name}</span>
+                <Button size="sm" variant="ghost" loading={busy === name} onClick={() => restore(name)}>Trazer de volta</Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   )
 }
@@ -76,6 +124,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
   const [error, setError] = useState<string | null>(null)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [toDelete, setToDelete] = useState<string | null>(null)
+  const [archiveOpen, setArchiveOpen] = useState(false)
   const [showItems, setShowItems] = useState(false)
   const [paymentDefaults, setPaymentDefaults] = useState<{ date: string; amount?: string }>({ date: todayKey() })
 
@@ -85,6 +134,23 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
   const weekly = person.weekly
   const nextSlot = weekly?.slots.find(slot => (slot.status === 'today' || slot.status === 'upcoming') && Number(slot.suggested) > 0)
   const settled = total > 0 && paid >= total
+  // Só dá para tirar da lista quem não deve mais nada
+  const canArchive = Number(person.totalOwed) <= 0 && Number(person.remainingThisMonth) <= 0
+
+  const archive = async () => {
+    setSaving(true)
+    setError(null)
+    try {
+      await archivePerson({ personName: person.personName })
+      setArchiveOpen(false)
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível tirar da lista')
+      setArchiveOpen(false)
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const changePlan = async (frequency: 'monthly' | 'weekly', weekday = person.weekday) => {
     setSaving(true)
@@ -168,8 +234,30 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
               </p>
             </div>
           </div>
-          <ExportLoansButton month={month} borrowerName={person.personName} />
+          <div className="flex shrink-0 items-center gap-1">
+            {canArchive && (
+              <button
+                type="button"
+                onClick={() => setArchiveOpen(true)}
+                className="p-2 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 dark:hover:text-rose-400"
+                title="Tirar da lista (não deve mais nada)"
+                aria-label={`Tirar ${person.personName} da lista`}
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+              </button>
+            )}
+            <ExportLoansButton month={month} borrowerName={person.personName} />
+          </div>
         </div>
+        <ConfirmModal
+          isOpen={archiveOpen}
+          onClose={() => setArchiveOpen(false)}
+          onConfirm={archive}
+          loading={saving}
+          title={`Tirar ${person.personName} da lista?`}
+          message="Ela não deve mais nada. Os pagamentos e empréstimos antigos continuam guardados, e se ela pegar algo de novo volta para a lista sozinha. Você também pode trazer de volta em “Tiradas da lista”."
+          confirmText="Tirar da lista"
+        />
 
         {/* Como paga */}
         <div className="mt-4 flex flex-wrap items-center gap-2">

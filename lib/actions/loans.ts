@@ -208,7 +208,13 @@ export async function getBorrowerNames(cardId?: string): Promise<string[]> {
     },
   })
 
-  return loans.map(l => l.borrowerName)
+  // Quem foi tirado da lista de cobranças não aparece nas sugestões
+  const archived = await prisma.personPaymentPlan.findMany({
+    where: { userId: session.userId, frequency: { startsWith: 'archived:' } },
+    select: { personName: true },
+  })
+  const hidden = new Set(archived.map(plan => plan.personName.trim().toLowerCase()))
+  return loans.map(l => l.borrowerName).filter(name => !hidden.has(name.trim().toLowerCase()))
 }
 
 export async function getLoansSummaryByBorrower(cardId: string) {

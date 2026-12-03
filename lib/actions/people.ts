@@ -38,6 +38,15 @@ function key(name: string) {
   return name.trim().toLowerCase()
 }
 
+// Pessoa tirada da lista: o plano guarda "archived:<como pagava>". Nada do histórico é apagado.
+const ARCHIVED = 'archived:'
+function isArchived(frequency?: string | null) {
+  return Boolean(frequency?.startsWith(ARCHIVED))
+}
+function baseFrequency(frequency?: string | null) {
+  return (frequency || 'monthly').replace(ARCHIVED, '')
+}
+
 function toKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
@@ -92,7 +101,7 @@ export async function getPeopleOverview(statementMonth: string): Promise<PersonO
       const closing = getClosingDate(monthDate, closingDay)
       const previousClosing = getClosingDate(addMonths(monthDate, -1), closingDay)
 
-      const frequency = plan?.frequency === 'weekly' ? 'weekly' : 'monthly'
+      const frequency = baseFrequency(plan?.frequency) === 'weekly' ? 'weekly' : 'monthly'
       const weekday = plan?.weekday ?? 3
 
       const personLoans = loans.filter(loan => key(loan.borrowerName) === personKey)
@@ -131,10 +140,67 @@ export async function getPeopleOverview(statementMonth: string): Promise<PersonO
         totalOwed: totalOwed.toFixed(2),
         loanCount: personLoans.length,
         receivableCount: personReceivables.length,
-      } satisfies PersonOverview
+        archived: isArchived(plan?.frequency),
+      } satisfies PersonOverview & { archived: boolean }
     })
+    // Quem foi tirado da lista só volta se passar a dever algo de novo
+    .filter(person => !person.archived || Number(person.totalOwed) > 0 || Number(person.remainingThisMonth) > 0)
+    .map(({ archived: _archived, ...person }) => person)
     .filter(person => Number(person.monthTotal) > 0 || Number(person.totalOwed) > 0 || person.payments.length > 0 || person.frequency === 'weekly')
     .sort((a, b) => Number(b.monthTotal) - Number(a.monthTotal) || a.personName.localeCompare(b.personName, 'pt-BR'))
+}
+
+/** Tira da lista de cobranças quem não deve mais nada. Pagamentos e empréstimos antigos continuam guardados. */
+export async function archivePerson(input: { personName: string }) {
+  const session = await verifySession()
+  if (!session) throw new Error('Não autorizado')
+  const userId = session.userId
+  const personName = sanitizeDescription(input.personName).slice(0, 100)
+  if (personName.length < 2) throw new Error('Nome inválido')
+
+  const [loans, receivables, plans] = await Promise.all([
+    prisma.cardLoan.findMany({ where: { userId, status: { not: 'paid' } } }),
+    prisma.receivable.findMany({ where: { userId, status: { not: 'paid' } } }),
+    prisma.personPaymentPlan.findMany({ where: { userId } }),
+  ])
+  const owed = [
+    ...loans.filter(loan => key(loan.borrowerName) === key(personName)).map(loan => new DecimalJS(loan.amount.toString()).minus(loan.paidAmount.toString())),
+    ...receivables.filter(item => key(item.personName) === key(personName)).map(item => new DecimalJS(item.amountTotal.toString()).minus(item.paidAmount.toString())),
+  ].reduce((sum, value) => sum.plus(value), new DecimalJS(0))
+  if (owed.greaterThan(0.009)) throw new Error('Essa pessoa ainda deve algo. Quite antes de tirar da lista.')
+
+  const match = plans.find(plan => key(plan.personName) === key(personName))
+  if (match) {
+    if (!isArchived(match.frequency)) {
+      await prisma.personPaymentPlan.update({ where: { id: match.id }, data: { frequency: ARCHIVED + baseFrequency(match.frequency) } })
+    }
+  } else {
+    await prisma.personPaymentPlan.create({ data: { userId, personName, frequency: ARCHIVED + 'monthly', weekday: 3 } })
+  }
+
+  revalidatePath('/people')
+  revalidatePath('/')
+}
+
+/** Nomes tirados da lista, para poder trazer de volta. */
+export async function getArchivedPeople(): Promise<string[]> {
+  const session = await verifySession()
+  if (!session) throw new Error('Não autorizado')
+  const plans = await prisma.personPaymentPlan.findMany({ where: { userId: session.userId }, orderBy: { personName: 'asc' } })
+  return plans.filter(plan => isArchived(plan.frequency)).map(plan => plan.personName)
+}
+
+/** Traz a pessoa de volta para a lista, como pagava antes. */
+export async function restorePerson(input: { personName: string }) {
+  const session = await verifySession()
+  if (!session) throw new Error('Não autorizado')
+  const plans = await prisma.personPaymentPlan.findMany({ where: { userId: session.userId } })
+  const match = plans.find(plan => key(plan.personName) === key(input.personName))
+  if (match && isArchived(match.frequency)) {
+    await prisma.personPaymentPlan.update({ where: { id: match.id }, data: { frequency: baseFrequency(match.frequency) } })
+  }
+  revalidatePath('/people')
+  revalidatePath('/')
 }
 
 export async function savePersonPlan(input: { personName: string; frequency: 'monthly' | 'weekly'; weekday: number }) {

@@ -4,7 +4,7 @@ import Navbar from '@/components/Navbar'
 import MonthSelector from '@/components/MonthSelector'
 import PageHeader from '@/components/PageHeader'
 import PeopleBoard from '@/components/PeopleBoard'
-import { getPeopleOverview } from '@/lib/actions/people'
+import { getArchivedPeople, getPeopleOverview } from '@/lib/actions/people'
 import { getRecommendedStatementMonth } from '@/lib/actions/dashboard'
 import { getSession } from '@/lib/auth'
 
@@ -18,7 +18,7 @@ export default async function PeoplePage({ searchParams }: PeoplePageProps) {
   const params = await searchParams
   const session = await getSession()
   const month = params.month && /^\d{4}-\d{2}$/.test(params.month) ? params.month : await getRecommendedStatementMonth()
-  const people = await getPeopleOverview(month)
+  const [people, archived] = await Promise.all([getPeopleOverview(month), getArchivedPeople()])
 
   return (
     <div className="min-h-screen">
@@ -33,7 +33,7 @@ export default async function PeoplePage({ searchParams }: PeoplePageProps) {
             </Suspense>
           }
         />
-        <PeopleBoard month={month} people={people} />
+        <PeopleBoard month={month} people={people} archived={archived} />
       </main>
     </div>
   )
