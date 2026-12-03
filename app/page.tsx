@@ -9,6 +9,8 @@ import ExportLoansButton from '@/components/ExportLoansButton'
 import BudgetCard from '@/components/BudgetCard'
 import { getDashboardData, getRecommendedStatementMonth } from '@/lib/actions/dashboard'
 import { getPeopleOverview } from '@/lib/actions/people'
+import { getMyDebts, getMyLinkInvites } from '@/lib/actions/links'
+import MyDebts from '@/components/MyDebts'
 import { getCategoryTotals } from '@/lib/actions/reports'
 import { getMonthlyBudget } from '@/lib/actions/budget'
 import { syncSubscriptions } from '@/lib/actions/subscriptions'
@@ -74,13 +76,15 @@ async function DashboardContent({ month }: { month: string }) {
   await syncSubscriptions()
   // Faturas vencidas em aberto viram pagas (com aviso para corrigir).
   await syncAutoPaidStatements()
-  const [data, people, categories, budget, onboarding, autoPayNotices] = await Promise.all([
+  const [data, people, categories, budget, onboarding, autoPayNotices, linkInvites, myDebts] = await Promise.all([
     getDashboardData(month),
     getPeopleOverview(month),
     getCategoryTotals(month),
     getMonthlyBudget(month),
     getOnboardingStatus(),
     getAutoPayNotices(),
+    getMyLinkInvites(),
+    getMyDebts(),
   ])
 
   const spent = Number(data.totalCreditSpending) + Number(data.totalDebitSpending)
@@ -91,6 +95,7 @@ async function DashboardContent({ month }: { month: string }) {
 
   return (
     <div className="space-y-5">
+      <MyDebts invites={linkInvites} debts={myDebts} />
       <AutoPayNotices notices={autoPayNotices} />
       <OnboardingChecklist status={onboarding} />
 

@@ -30,6 +30,8 @@ model User {
   unpaidCharges          UnpaidCharge[]
   recurringTransactions  RecurringTransaction[]
   monthlyBudgets         MonthlyBudget[]
+  personLinksOwned       PersonLink[]            @relation("PersonLinkOwner")
+  personLinksJoined      PersonLink[]            @relation("PersonLinkLinked")
   personPaymentPlans     PersonPaymentPlan[]
   personPayments         PersonPayment[]
   subscriptions          Subscription[]
@@ -386,4 +388,24 @@ model StatementAutopaySkip {
   @@unique([cardId, statementMonth])
   @@index([userId])
   @@map("statement_autopay_skips")
+}
+
+/// Pessoa das Cobranças ligada à conta Cash.exe dela: ela vê só o que deve (aceita ou recusa).
+model PersonLink {
+  id           String    @id @default(uuid()) @db.Uuid
+  ownerUserId  String    @map("owner_user_id") @db.Uuid
+  personName   String    @map("person_name")
+  ownerName    String    @map("owner_name")
+  invitedEmail String    @map("invited_email")
+  linkedUserId String?   @map("linked_user_id") @db.Uuid
+  status       String    @default("pending") // pending | accepted | declined
+  createdAt    DateTime  @default(now()) @map("created_at")
+  respondedAt  DateTime? @map("responded_at")
+  owner        User      @relation("PersonLinkOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  linkedUser   User?     @relation("PersonLinkLinked", fields: [linkedUserId], references: [id], onDelete: SetNull)
+
+  @@index([ownerUserId])
+  @@index([invitedEmail])
+  @@index([linkedUserId])
+  @@map("person_links")
 }

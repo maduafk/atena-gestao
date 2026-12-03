@@ -11,6 +11,8 @@ import PersonCharges from '@/components/PersonCharges'
 import ExportLoansButton from '@/components/ExportLoansButton'
 import { PersonOverview, addPastWeekPayments, addPersonPayment, archivePerson, deletePersonPayment, restorePerson, savePersonPlan } from '@/lib/actions/people'
 import { WEEKDAY_NAMES } from '@/lib/weekly'
+import PersonLinkButton, { PersonLinkBadge } from '@/components/PersonLinkButton'
+import type { OwnerLink } from '@/lib/actions/links'
 import { formatCurrency } from '@/lib/utils'
 
 function dayLabel(key: string, withWeekday = false) {
@@ -25,7 +27,8 @@ function todayKey() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
-export default function PeopleBoard({ month, people, archived = [] }: { month: string; people: PersonOverview[]; archived?: string[] }) {
+export default function PeopleBoard({ month, people, archived = [], links = [], lastOwnerName = '' }: { month: string; people: PersonOverview[]; archived?: string[]; links?: OwnerLink[]; lastOwnerName?: string }) {
+  const linkFor = (name: string) => links.find(link => link.personName.trim().toLowerCase() === name.trim().toLowerCase())
   const totalMonth = people.reduce((sum, person) => sum + Number(person.monthTotal), 0)
   const totalPaid = people.reduce((sum, person) => sum + Math.min(Number(person.paidThisMonth), Number(person.monthTotal)), 0)
   const totalOwed = people.reduce((sum, person) => sum + Number(person.totalOwed), 0)
@@ -56,7 +59,7 @@ export default function PeopleBoard({ month, people, archived = [] }: { month: s
 
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         {people.map(person => (
-          <PersonCard key={person.personName} month={month} person={person} />
+          <PersonCard key={person.personName} month={month} person={person} link={linkFor(person.personName)} lastOwnerName={lastOwnerName} />
         ))}
       </div>
 
@@ -118,7 +121,7 @@ function Summary({ label, value, tone = 'text-stone-900 dark:text-stone-50', hin
   )
 }
 
-function PersonCard({ month, person }: { month: string; person: PersonOverview }) {
+function PersonCard({ month, person, link, lastOwnerName }: { month: string; person: PersonOverview; link?: OwnerLink; lastOwnerName: string }) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -232,6 +235,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
                 {person.receivableCount > 0 && `${person.receivableCount} a receber`}
                 {Number(person.totalOwed) > 0 && ` · deve no total ${formatCurrency(person.totalOwed)}`}
               </p>
+              {link && <p className="mt-1"><PersonLinkBadge link={link} /></p>}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -246,6 +250,7 @@ function PersonCard({ month, person }: { month: string; person: PersonOverview }
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
               </button>
             )}
+            <PersonLinkButton personName={person.personName} link={link} lastOwnerName={lastOwnerName} />
             <ExportLoansButton month={month} borrowerName={person.personName} />
           </div>
         </div>
