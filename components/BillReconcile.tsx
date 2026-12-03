@@ -46,11 +46,11 @@ function isBillPayment(description: string) {
   return looksLikeCardBillPayment(description) || /pagamento (recebido|efetuado|de fatura)|pgto|pag fatura/.test(text)
 }
 
-export default function BillReconcile({ cards }: { cards: CardOption[] }) {
-  const [cardId, setCardId] = useState(cards[0]?.id || '')
+export default function BillReconcile({ cards, initialMonth, initialCardId, onRemove }: { cards: CardOption[]; initialMonth?: string; initialCardId?: string; onRemove?: () => void }) {
+  const [cardId, setCardId] = useState(initialCardId || cards[0]?.id || '')
   const selectedCard = cards.find(card => card.id === cardId)
   const [statementMonth, setStatementMonth] = useState(() =>
-    selectedCard ? formatStatementMonth(getCurrentStatementMonthForCard(selectedCard.closingDay)) : formatStatementMonth(new Date())
+    initialMonth || (selectedCard ? formatStatementMonth(getCurrentStatementMonthForCard(selectedCard.closingDay)) : formatStatementMonth(new Date()))
   )
   const [fileName, setFileName] = useState('')
   const [lines, setLines] = useState<Line[]>([])
@@ -341,21 +341,17 @@ export default function BillReconcile({ cards }: { cards: CardOption[] }) {
             />
           </label>
         </div>
-        <p className="mt-3 text-xs text-stone-500 dark:text-stone-400">
-          Só confere: nada aqui é salvo no sistema. Para lançar as compras da fatura, use <Link href="/import" className="text-primary-600 dark:text-primary-400 font-medium">Importar extrato</Link>.
-        </p>
+        <div className="mt-3 flex items-start justify-between gap-3">
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Só confere: nada aqui é salvo no sistema. Para lançar as compras da fatura, use <Link href="/import" className="text-primary-600 dark:text-primary-400 font-medium">Importar extrato</Link>.
+          </p>
+          {onRemove && (
+            <button type="button" onClick={onRemove} className="shrink-0 text-xs text-stone-400 hover:text-rose-600 dark:hover:text-rose-400">Tirar este cartão</button>
+          )}
+        </div>
       </Card>
 
       {error && <div className="rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-3 text-sm text-rose-700 dark:text-rose-300">{error}</div>}
-
-      {lines.length === 0 && !error && (
-        <Card>
-          <EmptyState
-            title="Mande o arquivo da fatura"
-            text="Você vê o total da fatura, tira os empréstimos que já registrou e descobre quanto é seu de verdade. Dá para ligar cada empréstimo à linha da fatura e marcar outras compras como de alguém."
-          />
-        </Card>
-      )}
 
       {lines.length > 0 && data && (
         <>
@@ -366,6 +362,18 @@ export default function BillReconcile({ cards }: { cards: CardOption[] }) {
             <Stat label="Marcados por você" value={-totals.manualTotal} hint="Compras de outra pessoa sem empréstimo registrado" tone="text-amber-600 dark:text-amber-400" />
             <Stat label="Seu gasto" value={totals.mine} hint={`${totals.bill > 0 ? Math.round((totals.mine / totals.bill) * 100) : 0}% da fatura`} tone="text-primary-700 dark:text-primary-300" strong />
           </div>
+
+          {Math.abs(totals.bill - data.systemTotal) < 0.01 ? (
+            <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-sm text-emerald-800 dark:text-emerald-300">
+              O arquivo bate com o que está lançado no {data.cardName} ({formatCurrency(data.systemTotal)}).
+            </div>
+          ) : (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-3 text-sm text-amber-800 dark:text-amber-300">
+              No sistema essa fatura do {data.cardName} está com {formatCurrency(data.systemTotal)}: o arquivo tem{' '}
+              <strong>{formatCurrency(Math.abs(totals.bill - data.systemTotal))} a {totals.bill > data.systemTotal ? 'mais' : 'menos'}</strong>.{' '}
+              Para acertar, importe o arquivo em <Link href="/import" className="font-semibold underline">Importar extrato</Link> (o que já existe não duplica e os centavos são corrigidos).
+            </div>
+          )}
 
           {totals.notFound.length > 0 && (
             <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-3 text-sm text-amber-800 dark:text-amber-300">
