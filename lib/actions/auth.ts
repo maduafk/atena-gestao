@@ -40,6 +40,11 @@ export interface ChangePasswordResult {
  */
 async function getClientIP(): Promise<string> {
   const headersList = await headers()
+  // Atrás do túnel da Cloudflare este é o IP real e não dá para falsificar (o x-forwarded-for dá).
+  const cloudflareIp = headersList.get('cf-connecting-ip')
+  if (cloudflareIp) {
+    return cloudflareIp.trim()
+  }
   const forwarded = headersList.get('x-forwarded-for')
   const realIp = headersList.get('x-real-ip')
   

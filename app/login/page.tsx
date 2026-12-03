@@ -117,7 +117,7 @@ export default function LoginPage() {
           <div className="relative flex flex-col items-center justify-center bg-[#ebebeb] px-6 pt-8 pb-6 lg:p-12">
             <h1 className="sr-only">Cash.exe</h1>
             <img src="/brand/logo-login.png" alt="Cash.exe" width={900} height={628} className="w-full max-w-[17rem] sm:max-w-[20rem] lg:max-w-[26rem] h-auto" />
-            <p className="mt-2 lg:mt-6 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-stone-500">seu dinheiro, sem voar embora</p>
+            <p className="mt-2 lg:mt-6 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-stone-500">executando sua vida financeira</p>
             <ul className="hidden lg:grid mt-10 w-full max-w-sm gap-2.5 text-sm text-stone-600">
               {['Faturas, débito e receitas num lugar só', 'Importa o extrato e a fatura do banco', 'Cobra quem usou seu cartão, por semana ou mês'].map(text => (
                 <li key={text} className="flex items-center gap-2.5">

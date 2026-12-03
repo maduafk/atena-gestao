@@ -1,0 +1,54 @@
+# Cash.exe no servidor próprio: app + banco + túnel da Cloudflare.
+# Nenhuma porta fica aberta para fora: só o túnel (conexão de saída) leva o tráfego até o app.
+# Uso: cd deploy && docker compose up -d --build
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cash
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no deploy/.env}
+      POSTGRES_DB: cash
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cash -d cash"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+    # sem "ports": o banco não é acessível de fora do Docker
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://cash:${POSTGRES_PASSWORD}@db:5432/cash
+      AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no deploy/.env}
+      NEXT_PUBLIC_APP_URL: ${APP_URL:-}
+    networks: [internal]
+    # Só para testar no próprio servidor (http://127.0.0.1:3000). Não abre para a rede.
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on: [app]
+    networks: [internal]
+    profiles: [tunnel] # só sobe quando o domínio e o túnel estiverem prontos
+
+volumes:
+  db_data:
+
+networks:
+  internal:

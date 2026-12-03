@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+backups
+logo
+public/Matriculas.pdf
+deploy/.env
+deploy/backups
+*.log
+*.tsbuildinfo
+.vercel
