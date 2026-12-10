@@ -33,6 +33,8 @@ conexão de saída até a Cloudflare, e o acesso de fora só chega ao app por el
   `0 3 * * * /caminho/para/deploy/backup.sh >> /caminho/para/deploy/backups/backup.log 2>&1`
 - **Restaurar um backup:**
   `docker compose exec -T db pg_restore -U cash -d cash --clean --if-exists < backups/ARQUIVO.dump`
+- **Vigia (a cada 2 min):** religa o app ou o túnel se cair e avisa no Telegram quem é admin.
+  `crontab -e` e adicione `*/2 * * * * /caminho/para/deploy/vigia.sh >> /caminho/para/deploy/backups/vigia.log 2>&1`
 - **Ver os logs:** `docker compose logs -f app` (ou `bot`)
 - **Bot do Telegram:** a chave do @BotFather vai em `TELEGRAM_BOT_TOKEN` no `.env`. Trocou a chave? `docker compose up -d bot`.
 
