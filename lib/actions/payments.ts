@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/db'
+import { CREDIT_CARDS } from '@/lib/card-kind'
 import { verifySession } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { Decimal } from '@prisma/client/runtime/library'
@@ -72,7 +73,7 @@ export async function createPayment(data: CreatePaymentInput) {
 
   // Validate card belongs to user
   const card = await prisma.card.findFirst({
-    where: { id: data.cardId, userId: session.userId },
+    where: { id: data.cardId, userId: session.userId, ...CREDIT_CARDS },
   })
 
   if (!card) throw new Error('Cartão não encontrado')

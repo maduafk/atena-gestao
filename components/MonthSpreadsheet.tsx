@@ -281,7 +281,7 @@ export default function MonthSpreadsheet({ month }: MonthSpreadsheetProps) {
           <p className="eyebrow">Saídas</p>
           <p className="mt-1 text-xl font-semibold tabular-nums text-rose-600 dark:text-rose-400">-{formatCurrency(totalSaidas.toString())}</p>
           <div className="mt-2 space-y-0.5 text-xs text-stone-500 dark:text-stone-400">
-            <p className="flex justify-between"><span>Cartão de crédito</span><span className="tabular-nums">{formatCurrency(data.summary.totalCredit.toString())}</span></p>
+            {data.summary.totalCredit > 0 && <p className="flex justify-between"><span>Cartão de crédito</span><span className="tabular-nums">{formatCurrency(data.summary.totalCredit.toString())}</span></p>}
             <p className="flex justify-between"><span>Débito</span><span className="tabular-nums">{formatCurrency(data.summary.totalDebit.toString())}</span></p>
           </div>
         </div>

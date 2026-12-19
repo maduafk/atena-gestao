@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/db'
+import { CREDIT_CARDS } from '@/lib/card-kind'
 import { verifySession } from '@/lib/auth'
 import { formatStatementMonth, getDueDate, parseStatementMonth } from '@/lib/utils'
 import DecimalJS from 'decimal.js'
@@ -109,7 +110,7 @@ export async function getMonthBills(statementMonth: string): Promise<MonthBills>
   const monthDate = parseStatementMonth(statementMonth)
 
   const [cards, installments, payments] = await Promise.all([
-    prisma.card.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
+    prisma.card.findMany({ where: { userId, ...CREDIT_CARDS }, orderBy: { createdAt: 'asc' } }),
     prisma.cardInstallment.findMany({
       where: { userId, statementMonth: monthDate },
       select: { cardId: true, amount: true, purchase: { select: { description: true, category: true } } },

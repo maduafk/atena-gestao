@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/db'
+import { CREDIT_CARDS } from '@/lib/card-kind'
 import { verifySession } from '@/lib/auth'
 import { getMonthCharges } from '@/lib/actions/charges'
 import { generateRecurringForMonth } from '@/lib/actions/recurring'
@@ -87,7 +88,7 @@ export async function getDashboardData(statementMonth: string): Promise<Dashboar
 
   // Get all user's cards
   const cards = await prisma.card.findMany({
-    where: { userId: session.userId },
+    where: { userId: session.userId, ...CREDIT_CARDS },
   })
 
   // Calculate summaries for each card
@@ -589,7 +590,7 @@ export async function getRecommendedStatementMonth(): Promise<string> {
   }
 
   const cards = await prisma.card.findMany({
-    where: { userId: session.userId },
+    where: { userId: session.userId, ...CREDIT_CARDS },
     select: { closingDay: true },
   })
 

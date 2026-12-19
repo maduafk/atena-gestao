@@ -8,6 +8,11 @@ interface Tab {
 
 // Páginas parecidas ficam juntas numa entrada só do menu, com abas no topo.
 export const SECTIONS = {
+  account: [
+    { href: '/account', label: 'Movimentos', keepsMonth: true },
+    { href: '/account/goals', label: 'Cofrinhos' },
+    { href: '/account/limits', label: 'Limites', keepsMonth: true },
+  ],
   reports: [
     { href: '/analytics', label: 'Análises', keepsMonth: true },
     { href: '/ledger', label: 'Planilha', keepsMonth: true },

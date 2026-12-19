@@ -6,7 +6,8 @@ import SectionTabs from '@/components/SectionTabs'
 import PeopleBoard from '@/components/PeopleBoard'
 import { getArchivedPeople, getPeopleOverview } from '@/lib/actions/people'
 import { getRecommendedStatementMonth } from '@/lib/actions/dashboard'
-import { getOwnerLinks } from '@/lib/actions/links'
+import MyDebts from '@/components/MyDebts'
+import { getMyDebts, getOwnerLinks } from '@/lib/actions/links'
 import { getSession } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +20,11 @@ export default async function PeoplePage({ searchParams }: PeoplePageProps) {
   const params = await searchParams
   const session = await getSession()
   const month = params.month && /^\d{4}-\d{2}$/.test(params.month) ? params.month : await getRecommendedStatementMonth()
-  const [people, archived, ownerLinks] = await Promise.all([getPeopleOverview(month), getArchivedPeople(), getOwnerLinks()])
+  const [people, archived, ownerLinks, myDebts] = await Promise.all([
+    getPeopleOverview(month), getArchivedPeople(), getOwnerLinks(),
+    // Segue o mês escolhido em cima; sem escolha, o mês atual de quem cobra.
+    getMyDebts(params.month),
+  ])
 
   return (
     <div className="min-h-screen">
@@ -35,6 +40,7 @@ export default async function PeoplePage({ searchParams }: PeoplePageProps) {
             </Suspense>
           }
         />
+        {myDebts.length > 0 && <div className="mb-6"><MyDebts invites={[]} debts={myDebts} /></div>}
         <PeopleBoard month={month} people={people} archived={archived} links={ownerLinks.links} lastOwnerName={ownerLinks.lastOwnerName} />
       </main>
     </div>

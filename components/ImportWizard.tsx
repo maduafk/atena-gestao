@@ -114,7 +114,7 @@ function shortDate(key: string) {
   return `${d}/${m}/${y.slice(2)}`
 }
 
-export default function ImportWizard({ cards: initialCards }: { cards: CardOption[] }) {
+export default function ImportWizard({ cards: initialCards, debitDesigns = [] }: { cards: CardOption[]; debitDesigns?: { design: number; name: string }[] }) {
   const [cards, setCards] = useState<CardOption[]>(initialCards)
   const [target, setTarget] = useState<'card' | 'account'>(initialCards.length > 0 ? 'card' : 'account')
   const [cardId, setCardId] = useState(initialCards[0]?.id || '')
@@ -572,7 +572,8 @@ export default function ImportWizard({ cards: initialCards }: { cards: CardOptio
         onSaved={onCardCreated}
         defaultName={suggestion.name}
         defaultDesign={suggestion.design}
-        takenDesigns={cards.filter(card => card.design).map(card => ({ design: card.design!, name: card.name }))}
+        creditOnly
+        takenDesigns={cards.filter(card => card.design).map(card => ({ design: card.design!, name: card.name })).concat(debitDesigns)}
         intro={
           <p className="rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200 dark:border-primary-900/60 p-3 text-sm text-stone-700 dark:text-stone-200">
             Para importar a fatura, cadastre o cartão dela. Os dias de fechamento e vencimento estão no app do banco.

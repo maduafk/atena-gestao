@@ -1,10 +1,12 @@
 import DecimalJS from 'decimal.js'
 import { prisma } from '@/lib/db'
+import { CREDIT_CARDS } from '@/lib/card-kind'
 import { peopleOverviewFor } from '@/lib/people-data'
 import { myDebtsFor } from '@/lib/links-data'
 import { formatCurrency, formatStatementMonth, getCurrentStatementMonthForCard, getDueDate } from '@/lib/utils'
 import { esc, Telegram, TelegramError } from './api'
-import { brazilNow } from './bot'
+import { brazilNow, daysBetween } from '@/lib/brazil-time'
+import { upcomingFor } from '@/lib/plan-data'
 
 // Lembretes de manhã (uma vez por dia, das 9h às 21h de Brasília):
 // fatura vencendo, dia de cobrar quem te deve e, para quem deve, dia de pagar.
@@ -41,7 +43,7 @@ export async function remindersFor(userId: string, today: string): Promise<strin
   const todayDate = new Date(ty, tm - 1, td)
 
   // Faturas vencendo
-  const cards = await prisma.card.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } })
+  const cards = await prisma.card.findMany({ where: { userId, ...CREDIT_CARDS }, orderBy: { createdAt: 'asc' } })
   for (const card of cards) {
     for (const offset of [-1, 0, 1]) {
       const month = new Date(ty, tm - 1 + offset, 1)
@@ -57,6 +59,13 @@ export async function remindersFor(userId: string, today: string): Promise<strin
         lines.push(`💳 Fatura do <b>${esc(card.name)}</b> vence ${whenLabel(days)} (${pad(due.getDate())}/${pad(due.getMonth() + 1)}): <b>${money(open)}</b>`)
       }
     }
+  }
+
+  // Contas da conta (fixas, assinaturas no débito, o que está marcado) que saem amanhã
+  const bills = (await upcomingFor(userId, today, 1)).filter(item => item.kind === 'out' && daysBetween(today, item.date) === 1)
+  if (bills.length > 0) {
+    const total = bills.reduce((sum, item) => sum.minus(item.amount), new DecimalJS(0))
+    lines.push(`🏦 Amanhã sai da conta: ${bills.map(item => `<b>${esc(item.label)}</b> ${money(new DecimalJS(item.amount).abs())}`).join(', ')}${bills.length > 1 ? ` (total ${money(total)})` : ''}`)
   }
 
   // Quem te deve

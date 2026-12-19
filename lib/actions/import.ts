@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/db'
+import { CREDIT_CARDS } from '@/lib/card-kind'
 import { verifySession } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { Decimal } from '@prisma/client/runtime/library'
@@ -96,7 +97,7 @@ export async function checkImport(destination: ImportDestination, rows: ImportRo
 
   if (destination.kind === 'card') {
     if (!validateUUID(destination.cardId).valid) throw new Error('Cartão inválido')
-    const card = await prisma.card.findFirst({ where: { id: destination.cardId, userId } })
+    const card = await prisma.card.findFirst({ where: { id: destination.cardId, userId, ...CREDIT_CARDS } })
     if (!card) throw new Error('Cartão não encontrado')
 
     const monthDate = parseStatementMonth(destination.statementMonth)
@@ -196,7 +197,7 @@ export async function importRows(destination: ImportDestination, rows: ImportRow
   if (destination.kind === 'card') {
     if (!validateUUID(destination.cardId).valid) throw new Error('Cartão inválido')
     if (!/^\d{4}-\d{2}$/.test(destination.statementMonth)) throw new Error('Mês da fatura inválido')
-    const card = await prisma.card.findFirst({ where: { id: destination.cardId, userId } })
+    const card = await prisma.card.findFirst({ where: { id: destination.cardId, userId, ...CREDIT_CARDS } })
     if (!card) throw new Error('Cartão não encontrado')
 
     const statementMonth = parseStatementMonth(destination.statementMonth)

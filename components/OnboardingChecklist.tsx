@@ -14,7 +14,13 @@ export default function OnboardingChecklist({ status }: { status: OnboardingStat
     setHidden(localStorage.getItem(STORAGE_KEY) === '1')
   }, [])
 
-  const steps = [
+  // Quem só usa débito e Pix tem outro caminho: nada de fatura.
+  const steps = !status.hasCard ? [
+    { done: status.hasEntries, href: '/account', title: 'Anote seu saldo e seus gastos', text: 'Lance na mão ou mande para o bot do Telegram.' },
+    { done: status.hasFixed, href: '/account#fixas', title: 'Cadastre o que é fixo', text: 'Salário, aluguel, internet… entram sozinhos todo mês.' },
+    { done: status.importedAccount, href: '/import', title: 'Importe o extrato da conta', text: 'O arquivo do app do banco, com tudo de uma vez.' },
+    { done: status.hasGoal, href: '/account/goals', title: 'Crie um cofrinho', text: 'Separe dinheiro para uma viagem, um presente, a reserva.' },
+  ] : [
     { done: status.hasCard, href: '/cards?novo=1', title: 'Cadastre seus cartões', text: 'Com o dia de fechamento e vencimento de cada um.' },
     { done: status.importedBill, href: '/import', title: 'Importe a fatura de cada cartão', text: 'O CSV do app do banco. Compras parceladas já ficam lançadas nos próximos meses.' },
     { done: status.importedAccount, href: '/import', title: 'Importe o extrato da conta', text: 'Saídas viram débito e entradas viram receita.' },
@@ -63,6 +69,11 @@ export default function OnboardingChecklist({ status }: { status: OnboardingStat
           </li>
         ))}
       </ol>
+      {!status.hasCard && (
+        <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
+          Usa cartão de crédito também? <Link href="/cards?novo=1" className="font-medium text-primary-700 dark:text-primary-400 hover:underline">Cadastre o cartão</Link> antes de importar a fatura.
+        </p>
+      )}
     </section>
   )
 }

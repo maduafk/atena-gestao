@@ -85,7 +85,7 @@ export default function MyDebts({ invites, debts }: { invites: LinkInvite[]; deb
             <div className="min-w-0">
               <p className="font-display font-semibold text-ink dark:text-stone-50">{invite.ownerName} quer te mostrar quanto você deve</p>
               <p className="text-sm text-stone-500 dark:text-stone-400">
-                Se aceitar, aparece aqui tudo o que você deve, o que já pagou e quanto pagar em cada semana ou mês. {invite.ownerName} não vê nada da sua conta.
+                Se aceitar, aparece em Cobranças tudo o que você deve, o que já pagou e quanto pagar em cada semana ou mês. {invite.ownerName} não vê nada da sua conta.
               </p>
             </div>
           </div>

@@ -87,7 +87,7 @@ export default function CardsPage() {
       <main className="max-w-7xl mx-auto px-4 py-6">
         <PageHeader
           title="Cartões"
-          subtitle={`Um modelo para cada cartão: dá para ter até ${MAX_CARDS}. ${cards.length > 0 ? `Você tem ${cards.length}.` : ''}`}
+          subtitle={`Crédito e débito. Um modelo para cada cartão: dá para ter até ${MAX_CARDS}. ${cards.length > 0 ? `Você tem ${cards.length}.` : ''}`}
           actions={
             <Button onClick={() => handleOpenModal()} disabled={loading || full} title={full ? `Você já tem ${MAX_CARDS} cartões, o máximo` : undefined}>
               <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -117,7 +117,7 @@ export default function CardsPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
               </svg>
               <h3 className="text-lg font-medium text-stone-800 dark:text-stone-100 mb-2">Nenhum cartão cadastrado</h3>
-              <p className="text-stone-500 dark:text-stone-400 mb-4">Cadastre o cartão primeiro: é com ele que as faturas e as parcelas funcionam.</p>
+              <p className="text-stone-500 dark:text-stone-400 mb-4">Crédito, débito ou os dois. No crédito ele cuida da fatura e das parcelas; no débito mostra quanto saiu com ele.</p>
               <Button onClick={() => handleOpenModal()}>Cadastrar cartão</Button>
             </div>
           </Card>
@@ -132,8 +132,11 @@ export default function CardsPage() {
                   <Link href={`/cards/${card.id}`} className="min-w-0">
                     <p className="font-display text-lg font-semibold text-ink dark:text-stone-50 truncate">{card.name}</p>
                     <p className="text-xs text-stone-500 dark:text-stone-400">
-                      Fecha dia {card.closingDay} · vence dia {card.dueDay} · limite {formatCurrency(card.creditLimit)}
+                      {card.kind === 'debit'
+                        ? `Débito · ${formatCurrency(card.debitMonth || '0')} este mês`
+                        : `Fecha dia ${card.closingDay} · vence dia ${card.dueDay} · limite ${formatCurrency(card.creditLimit)}`}
                     </p>
+                    {card.kind === 'both' && <p className="text-xs text-stone-500 dark:text-stone-400">No débito: {formatCurrency(card.debitMonth || '0')} este mês</p>}
                   </Link>
                   <div className="flex shrink-0 gap-0.5">
                     <button
@@ -184,7 +187,7 @@ export default function CardsPage() {
           onConfirm={confirmDelete}
           title="Excluir Cartão"
           message={cardToDelete 
-            ? `Tem certeza que deseja excluir o cartão "${cardToDelete.name}"?\n\nTodas as compras e pagamentos serão removidos permanentemente.`
+            ? `Tem certeza que deseja excluir o cartão "${cardToDelete.name}"?\n\n${cardToDelete.kind === 'debit' ? 'Os gastos no débito continuam na Conta, só ficam sem cartão.' : 'Todas as compras no crédito e pagamentos serão removidos permanentemente.'}`
             : ''
           }
           confirmText="Excluir"

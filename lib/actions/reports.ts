@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/db'
 import { verifySession } from '@/lib/auth'
 import DecimalJS from 'decimal.js'
+import { categoryTotalsFor } from '@/lib/category-data'
 
 export interface YearMonthRow {
   month: string
@@ -62,32 +63,5 @@ export async function getCategoryTotals(statementMonth: string) {
   const session = await verifySession()
   if (!session) throw new Error('Não autorizado')
 
-  const [year, month] = statementMonth.split('-').map(Number)
-  const start = new Date(Date.UTC(year, month - 1, 1))
-  const end = new Date(Date.UTC(year, month, 1))
-
-  const [debits, installments] = await Promise.all([
-    prisma.debitTransaction.findMany({
-      where: { userId: session.userId, date: { gte: start, lt: end } },
-      select: { category: true, amount: true },
-    }),
-    prisma.cardInstallment.findMany({
-      where: { userId: session.userId, statementMonth: { gte: start, lt: end } },
-      include: { purchase: { select: { category: true } } },
-    }),
-  ])
-
-  const totals = new Map<string, DecimalJS>()
-  for (const debit of debits) {
-    const key = debit.category || 'Outros'
-    totals.set(key, (totals.get(key) || new DecimalJS(0)).plus(debit.amount.toString()))
-  }
-  for (const installment of installments) {
-    const key = installment.purchase.category || 'Outros'
-    totals.set(key, (totals.get(key) || new DecimalJS(0)).plus(installment.amount.toString()))
-  }
-
-  return Array.from(totals.entries())
-    .map(([category, amount]) => ({ category, amount: amount.toFixed(2) }))
-    .sort((a, b) => Number(b.amount) - Number(a.amount))
+  return categoryTotalsFor(session.userId, statementMonth)
 }

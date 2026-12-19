@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/db'
+import { CREDIT_CARDS } from '@/lib/card-kind'
 import { verifySession } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { Decimal } from '@prisma/client/runtime/library'
@@ -154,7 +155,7 @@ async function validateInput(userId: string, input: SubscriptionInput) {
   let cardId: string | null = null
   if (input.cardId) {
     if (!validateUUID(input.cardId).valid) throw new Error('Cartão inválido')
-    const card = await prisma.card.findFirst({ where: { id: input.cardId, userId } })
+    const card = await prisma.card.findFirst({ where: { id: input.cardId, userId, ...CREDIT_CARDS } })
     if (!card) throw new Error('Cartão não encontrado')
     cardId = card.id
   }

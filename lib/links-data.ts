@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db'
+import { CREDIT_CARDS } from '@/lib/card-kind'
 import { peopleOverviewFor, personDebtsFor, key, DebtItem } from '@/lib/people-data'
 import { formatMonthDisplay, formatStatementMonth, getCurrentStatementMonthForCard, parseStatementMonth } from '@/lib/utils'
 import { WeeklyPlan } from '@/lib/weekly'
@@ -36,7 +37,7 @@ export async function myDebtsFor(userId: string, chosenMonth?: string): Promise<
   const views: DebtView[] = []
   for (const link of links) {
     // Mesmo mês que quem cobra vê em Cobranças hoje.
-    const card = await prisma.card.findFirst({ where: { userId: link.ownerUserId }, select: { closingDay: true }, orderBy: { createdAt: 'asc' } })
+    const card = await prisma.card.findFirst({ where: { userId: link.ownerUserId, ...CREDIT_CARDS }, select: { closingDay: true }, orderBy: { createdAt: 'asc' } })
     const currentMonth = formatStatementMonth(card ? getCurrentStatementMonthForCard(card.closingDay) : new Date())
     const month = validMonth ?? currentMonth
     const person = (await peopleOverviewFor(link.ownerUserId, month)).find(item => key(item.personName) === key(link.personName))

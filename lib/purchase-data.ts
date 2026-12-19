@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db'
+import { CREDIT_CARDS } from '@/lib/card-kind'
 import { Decimal } from '@prisma/client/runtime/library'
 import DecimalJS from 'decimal.js'
 import { getStatementMonthForPurchase, splitIntoInstallments, addMonths, parseLocalDate } from '@/lib/utils'
@@ -52,7 +53,7 @@ export async function createPurchaseFor(userId: string, data: CreatePurchaseInpu
 
   // Validate card belongs to user
   const card = await prisma.card.findFirst({
-    where: { id: data.cardId, userId: userId },
+    where: { id: data.cardId, userId: userId, ...CREDIT_CARDS },
   })
 
   if (!card) {

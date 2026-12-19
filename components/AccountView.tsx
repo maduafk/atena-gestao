@@ -9,6 +9,7 @@ import ConfirmModal from '@/components/ui/ConfirmModal'
 import Select from '@/components/ui/Select'
 import RecurringPanel from '@/components/RecurringPanel'
 import { INCOME_CATEGORIES, SPENDING_CATEGORIES } from '@/lib/categories'
+import { getDebitCards } from '@/lib/actions/cards'
 import { createDebitTransaction, deleteDebitTransaction, getDebitTransactions, updateDebitTransaction } from '@/lib/actions/debit'
 import { createIncomeTransaction, deleteIncomeTransaction, getIncomeTransactions, updateIncomeTransaction } from '@/lib/actions/income'
 import { formatCurrency } from '@/lib/utils'
@@ -23,6 +24,8 @@ interface Entry {
   category: string
   amount: string
   date: Date
+  cardId?: string | null
+  cardName?: string | null
 }
 
 const KIND = {
@@ -31,7 +34,7 @@ const KIND = {
 } as const
 
 /** Receitas e gastos no débito do mês, numa tela só. */
-export default function AccountView({ month, initialTab }: { month: string; initialTab: AccountTab }) {
+export default function AccountView({ month, initialTab, hasCredit = true }: { month: string; initialTab: AccountTab; hasCredit?: boolean }) {
   const [tab, setTab] = useState<AccountTab>(initialTab)
   const [entries, setEntries] = useState<Entry[]>([])
   const [loading, setLoading] = useState(true)
@@ -41,6 +44,7 @@ export default function AccountView({ month, initialTab }: { month: string; init
   const [saving, setSaving] = useState(false)
   const [toDelete, setToDelete] = useState<Entry | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [debitCards, setDebitCards] = useState<{ id: string; name: string }[]>([])
 
   const load = async () => {
     setLoadError(null)
@@ -63,6 +67,10 @@ export default function AccountView({ month, initialTab }: { month: string; init
     setLoading(true)
     load()
   }, [month])
+
+  useEffect(() => {
+    getDebitCards().then(setDebitCards).catch(() => undefined)
+  }, [])
 
   const totals = useMemo(() => {
     const income = entries.filter(e => e.kind === 'income').reduce((sum, e) => sum + Number(e.amount), 0)
@@ -94,8 +102,9 @@ export default function AccountView({ month, initialTab }: { month: string; init
         if (form.editing) await updateIncomeTransaction(form.editing.id, input)
         else await createIncomeTransaction(input)
       } else {
-        if (form.editing) await updateDebitTransaction(form.editing.id, input)
-        else await createDebitTransaction(input)
+        const debit = { ...input, ...(debitCards.length > 0 ? { cardId: String(data.get('cardId') || '') || null } : {}) }
+        if (form.editing) await updateDebitTransaction(form.editing.id, debit)
+        else await createDebitTransaction(debit)
       }
       setForm(null)
       load()
@@ -128,7 +137,7 @@ export default function AccountView({ month, initialTab }: { month: string; init
       <div className="grid grid-cols-3 gap-3">
         <Stat label="Entradas" value={totals.income} tone="text-emerald-600 dark:text-emerald-400" />
         <Stat label="Saídas no débito" value={totals.debit} tone="text-rose-600 dark:text-rose-400" />
-        <Stat label="Diferença" value={totals.diff} hint="sem as faturas do cartão" tone={totals.diff < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-ink dark:text-stone-50'} />
+        <Stat label="Diferença" value={totals.diff} hint={hasCredit ? 'sem as faturas do cartão' : undefined} tone={totals.diff < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-ink dark:text-stone-50'} />
       </div>
 
       <Card padding={false}>
@@ -179,7 +188,7 @@ export default function AccountView({ month, initialTab }: { month: string; init
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-stone-900 dark:text-stone-100 truncate">{entry.description}</p>
-                    <p className="text-xs text-stone-500 dark:text-stone-400">{kind.label} · {entry.category} · {dayLabel(entry.date)}</p>
+                    <p className="text-xs text-stone-500 dark:text-stone-400">{kind.label} · {entry.category}{entry.cardName ? ` · 💳 ${entry.cardName}` : ''} · {dayLabel(entry.date)}</p>
                   </div>
                   <span className={`font-medium tabular-nums whitespace-nowrap ${kind.tone}`}>{kind.sign} {formatCurrency(entry.amount)}</span>
                   <div className="flex shrink-0">
@@ -193,6 +202,7 @@ export default function AccountView({ month, initialTab }: { month: string; init
         )}
       </Card>
 
+      <span id="fixas" className="block scroll-mt-20" aria-hidden="true" />
       {tab !== 'saidas' && <RecurringPanel kind="income" categories={INCOME_CATEGORIES} title="Entradas fixas" subtitle="Salário e outras entradas que se repetem: entram sozinhas quando o mês abre" />}
       {tab !== 'entradas' && <RecurringPanel kind="debit" categories={SPENDING_CATEGORIES} title="Saídas fixas" subtitle="Aluguel, contas e outras saídas que se repetem: entram sozinhas quando o mês abre" />}
 
@@ -217,6 +227,15 @@ export default function AccountView({ month, initialTab }: { month: string; init
               defaultValue={form.editing?.category || KIND[form.kind].categories[KIND[form.kind].categories.length - 1]}
               options={KIND[form.kind].categories.map(category => ({ value: category, label: category }))}
             />
+            {form.kind === 'debit' && debitCards.length > 0 && (
+              <Select
+                id="account-card"
+                name="cardId"
+                label="Pagou com"
+                defaultValue={form.editing?.cardId || ''}
+                options={[{ value: '', label: 'Pix, boleto ou dinheiro' }, ...debitCards.map(card => ({ value: card.id, label: `Cartão ${card.name}` }))]}
+              />
+            )}
             <Input id="account-amount" name="amount" type="number" step="0.01" min="0.01" label="Valor" placeholder="0.00" defaultValue={form.editing?.amount || ''} required />
             <Input
               id="account-date"

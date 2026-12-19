@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic'
 
 export default async function ImportPage() {
   const session = await getSession()
-  const cards = await getCards()
+  const all = await getCards()
+  const cards = all.filter(card => card.kind !== 'debit')
 
   return (
     <div className="min-h-screen">
@@ -20,7 +21,7 @@ export default async function ImportPage() {
           title="Importar extrato ou fatura"
           subtitle="Mande o arquivo que o banco gera (OFX ou CSV). Você confere tudo antes de salvar e o que já existe fica de fora."
         />
-        <ImportWizard cards={cards.map(card => ({ id: card.id, name: card.name, closingDay: card.closingDay, dueDay: card.dueDay, color: card.color, design: card.design }))} />
+        <ImportWizard debitDesigns={all.filter(card => card.kind === 'debit' && card.design).map(card => ({ design: card.design!, name: card.name }))} cards={cards.map(card => ({ id: card.id, name: card.name, closingDay: card.closingDay, dueDay: card.dueDay, color: card.color, design: card.design }))} />
       </main>
     </div>
   )

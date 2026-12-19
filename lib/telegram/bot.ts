@@ -10,6 +10,12 @@ import { generateRecurringFor, syncAutoPaidStatementsFor, syncSubscriptionsFor }
 import { peopleOverviewFor } from '@/lib/people-data'
 import { myDebtsFor } from '@/lib/links-data'
 import { sanitizeDescription } from '@/lib/security'
+import { brazilNow, shortDay } from '@/lib/brazil-time'
+import { CREDIT_CARDS } from '@/lib/card-kind'
+import { categoryTotalsFor, limitsMapFor } from '@/lib/category-data'
+import { deleteSavingsMoveFor, goalsFor, moveSavingsFor } from '@/lib/goals-data'
+import { accountSummaryFor } from '@/lib/home-data'
+import { dayPlanFor } from '@/lib/plan-data'
 import {
   formatCurrency, formatMonthDisplay, formatStatementMonth, getClosingDate, getCurrentStatementMonthForCard,
   getDueDate, getStatementMonthForPurchase, parseLocalDate, parseStatementMonth, splitIntoInstallments,
@@ -22,6 +28,11 @@ import { hashLinkToken, isLinkTokenShape } from './link'
 // Cada conversa só mexe na conta ligada a ela (pelo chat do Telegram).
 
 export const BOT_COMMANDS = [
+  { command: 'hoje', description: 'Quanto dá para gastar hoje' },
+  { command: 'gasto', description: 'Anotar um gasto' },
+  { command: 'entrada', description: 'Anotar dinheiro que entrou' },
+  { command: 'extrato', description: 'O que entrou e saiu da conta no mês' },
+  { command: 'cofrinhos', description: 'Quanto você já guardou' },
   { command: 'saldo', description: 'Quanto sobra este mês' },
   { command: 'fatura', description: 'Faturas dos cartões' },
   { command: 'deve', description: 'Quem te deve' },
@@ -35,7 +46,7 @@ const APP_URL = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').r
 const PENDING_MINUTES = 30
 const UNDO_HOURS = 24
 
-type Awaiting = 'amount' | 'description' | 'kind' | 'card' | 'installments' | 'confirm'
+type Awaiting = 'amount' | 'description' | 'kind' | 'card' | 'installments' | 'confirm' | 'goal'
 
 interface Pending {
   nonce: string
@@ -54,6 +65,7 @@ interface CardInfo {
   id: string
   name: string
   closingDay: number
+  kind: string // credit, debit ou both
 }
 
 interface Ctx {
@@ -61,17 +73,6 @@ interface Ctx {
   chatId: number
   linkId: string
   userId: string
-}
-
-// ---------- datas no horário de Brasília ----------
-
-export function brazilNow(now = new Date()) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
-      .formatToParts(now)
-      .map(part => [part.type, part.value]),
-  )
-  return { today: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) }
 }
 
 function pad(value: number) {
@@ -111,11 +112,16 @@ export function resetRateLimits() {
 // ---------- textos ----------
 
 const EXAMPLES = [
-  '• <i>comprei um tênis de 300 em 3x no nubank</i>',
-  '• <i>gastei 45,90 no ifood no débito</i>',
+  '🏦 <b>Saiu da conta</b>',
+  '• <i>gastei 45,90 no mercado no débito</i>',
   '• <i>paguei a luz 120 no pix ontem</i>',
+  '💰 <b>Entrou dinheiro</b>',
   '• <i>entrou 1500 na conta</i>',
   '• <i>recebi 3 mil de salário dia 5</i>',
+  '💳 <b>Cartão de crédito</b>',
+  '• <i>comprei um tênis de 300 em 3x no nubank</i>',
+  '🐷 <b>Cofrinho</b>',
+  '• <i>guardei 50 na viagem</i>',
 ].join('\n')
 
 const HELP = [
@@ -124,6 +130,9 @@ const HELP = [
   '',
   'Sempre mostro o que entendi antes de salvar. Se faltar algo (cartão, parcelas), eu pergunto.',
   '',
+  '/hoje · quanto dá para gastar hoje',
+  '/extrato · o que entrou e saiu da conta',
+  '/cofrinhos · quanto você já guardou',
   '/saldo · quanto sobra este mês',
   '/fatura · faturas dos cartões',
   '/deve · quem te deve',
@@ -150,11 +159,22 @@ async function linkForChat(chatId: number) {
 }
 
 async function userCards(userId: string): Promise<CardInfo[]> {
-  return prisma.card.findMany({ where: { userId }, select: { id: true, name: true, closingDay: true }, orderBy: { createdAt: 'asc' } })
+  return prisma.card.findMany({ where: { userId }, select: { id: true, name: true, closingDay: true, kind: true }, orderBy: { createdAt: 'asc' } })
 }
 
+/** Cartões com fatura: os únicos em que dá para comprar no crédito. */
+function creditOnly(cards: CardInfo[]) {
+  return cards.filter(card => card.kind !== 'debit')
+}
+
+function plain(text: string) {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
+const UUID = /^[0-9a-f-]{36}$/i
+
 async function recommendedMonth(userId: string) {
-  const card = await prisma.card.findFirst({ where: { userId }, select: { closingDay: true }, orderBy: { createdAt: 'asc' } })
+  const card = await prisma.card.findFirst({ where: { userId, ...CREDIT_CARDS }, select: { closingDay: true }, orderBy: { createdAt: 'asc' } })
   return formatStatementMonth(card ? getCurrentStatementMonthForCard(card.closingDay) : new Date())
 }
 
@@ -203,6 +223,12 @@ async function handleMessage(tg: Telegram, message: TgMessage) {
       case 'ajuda':
       case 'help':
         return tg.sendMessage(chatId, `Miau! 🐱💰 Sua conta está ligada.\n\n${HELP}`)
+      case 'hoje': return sendToday(ctx)
+      case 'gasto': return startEntry(ctx, `gastei ${arg}`)
+      case 'entrada': return startEntry(ctx, `entrou ${arg}`)
+      case 'extrato': return sendStatement(ctx)
+      case 'cofrinho':
+      case 'cofrinhos': return sendGoals(ctx)
       case 'saldo': return sendBalance(ctx)
       case 'fatura':
       case 'faturas': return sendBills(ctx)
@@ -228,7 +254,9 @@ async function handleMessage(tg: Telegram, message: TgMessage) {
   if (pending?.awaiting === 'amount') {
     const amount = parseMoney(text.replace(/\s+/g, '').toLowerCase()) ?? Number(parseEntry(text, { today: pending.date, cards: [] }).amount || 0)
     if (!amount || amount <= 0) return tg.sendMessage(chatId, 'Não entendi o valor. Manda só o número, tipo <b>45,90</b>. (ou "cancelar")')
-    return advance(ctx, { ...pending, amount: amount.toFixed(2) })
+    // "45 mercado" responde as duas coisas de uma vez.
+    const extra = pending.description ? '' : sanitizeDescription(parseEntry(sanitizeDescription(text), { today: pending.date, cards: [] }).description).slice(0, 120)
+    return advance(ctx, { ...pending, amount: amount.toFixed(2), description: pending.description || extra })
   }
   if (pending?.awaiting === 'description') {
     const description = sanitizeDescription(text).slice(0, 120)
@@ -245,6 +273,8 @@ async function handleMessage(tg: Telegram, message: TgMessage) {
 }
 
 async function startEntry(ctx: Ctx, text: string) {
+  if (/^(guardei|guardar|guarda|poupei|juntei)\b/.test(plain(text))) return startSaving(ctx, text)
+
   const { today } = brazilNow()
   const cards = await userCards(ctx.userId)
   const parsed = parseEntry(sanitizeDescription(text), { today, cards })
@@ -256,10 +286,16 @@ async function startEntry(ctx: Ctx, text: string) {
     return ctx.tg.sendMessage(ctx.chatId, `Não entendi. 😿 Tenta assim:\n${EXAMPLES}\n\nOu /ajuda.`)
   }
 
+  // Cartão só de débito não tem fatura; e quem não tem cartão de crédito, quando gasta, gasta da conta.
+  const named = cards.find(card => card.id === parsed.cardId)
+  let kind = parsed.kind
+  if (kind === 'card' && named?.kind === 'debit') kind = 'debit'
+  if (!kind && creditOnly(cards).length === 0 && /\b(comprei|compra|gastei|gasto|paguei|pago|torrei)\b/.test(plain(text))) kind = 'debit'
+
   const pending: Pending = {
     nonce: randomBytes(4).toString('hex'),
     at: Date.now(),
-    kind: parsed.kind,
+    kind,
     amount: parsed.amount,
     installments: parsed.installments,
     wantsInstallments: parsed.wantsInstallments,
@@ -274,7 +310,8 @@ async function startEntry(ctx: Ctx, text: string) {
 /** Vê o que ainda falta saber, pergunta (ou mostra o resumo para salvar). */
 async function advance(ctx: Ctx, input: Pending, editMessageId?: number) {
   const pending: Pending = { ...input, at: Date.now() }
-  const cards = await userCards(ctx.userId)
+  const allCards = await userCards(ctx.userId)
+  const cards = creditOnly(allCards)
   const n = pending.nonce
   const cancel = { text: '❌ Cancelar', callback_data: `x:${n}` }
   let text: string
@@ -296,8 +333,8 @@ async function advance(ctx: Ctx, input: Pending, editMessageId?: number) {
       ? `${head}\nVocê ainda não tem cartão no Cash.exe. Cadastre em <b>Cartões</b> no site, ou lance como saída da conta:`
       : `${head}\nFoi em qual?`
     keyboard = [
-      ...cards.map(card => [{ text: `💳 ${card.name}`, callback_data: `c:${n}:${card.id}` }]),
       [{ text: '🏦 Débito / Pix', callback_data: `k:${n}:debit` }, ...(noCards ? [] : [{ text: '💰 Entrou dinheiro', callback_data: `k:${n}:income` }])],
+      ...cards.map(card => [{ text: `💳 ${card.name}`, callback_data: `c:${n}:${card.id}` }]),
       [cancel],
     ]
   } else if (pending.kind === 'card' && !pending.cardId) {
@@ -319,7 +356,7 @@ async function advance(ctx: Ctx, input: Pending, editMessageId?: number) {
   } else {
     if (pending.kind === 'card' && pending.installments === null) pending.installments = 1
     pending.awaiting = 'confirm'
-    text = `${summary(pending, cards)}\n\nSalvo?`
+    text = `${summary(pending, allCards)}\n\nSalvo?`
     keyboard = [
       [{ text: '✅ Salvar', callback_data: `s:${n}` }, ...(pending.kind === 'card' ? [{ text: '🔢 Parcelas', callback_data: `p:${n}` }] : [])],
       [cancel],
@@ -333,6 +370,11 @@ async function advance(ctx: Ctx, input: Pending, editMessageId?: number) {
 
 function entryCategory(pending: Pending) {
   return guessCategory(pending.description, pending.kind === 'income' ? 'income' : 'spending')
+}
+
+/** O cartão citado na frase, se ele passa no débito. */
+function debitCard(pending: Pending, cards: CardInfo[]) {
+  return pending.kind === 'debit' ? cards.find(card => card.id === pending.cardId && card.kind !== 'credit') : undefined
 }
 
 function summary(pending: Pending, cards: CardInfo[]) {
@@ -355,7 +397,8 @@ function summary(pending: Pending, cards: CardInfo[]) {
     lines.push(`${description} · <b>${money(amount)}</b> ${split}`)
     lines.push(`📅 ${keyLabel(pending.date)} · cai na fatura de ${formatMonthDisplay(statement)}`)
   } else if (pending.kind === 'debit') {
-    lines.push('🏦 <b>Saída da conta</b> (débito, pix, boleto)')
+    const card = debitCard(pending, cards)
+    lines.push(card ? `💳 <b>Débito no ${esc(card.name)}</b>` : '🏦 <b>Saída da conta</b> (débito, pix, boleto)')
     lines.push(`${description} · <b>${money(amount)}</b>`)
     lines.push(`📅 ${keyLabel(pending.date)}`)
   } else {
@@ -404,7 +447,7 @@ async function handleCallback(tg: Telegram, query: TgCallbackQuery) {
       await savePending(link.id, null)
       return tg.editMessage(chatId, message.message_id, 'Cancelado. Nada foi anotado.')
     case 'c': {
-      const cards = await userCards(link.userId)
+      const cards = creditOnly(await userCards(link.userId))
       if (!cards.some(card => card.id === b)) return advance(ctx, pending, message.message_id)
       return advance(ctx, { ...pending, kind: 'card', cardId: b }, message.message_id)
     }
@@ -418,20 +461,26 @@ async function handleCallback(tg: Telegram, query: TgCallbackQuery) {
     }
     case 'p':
       return advance(ctx, { ...pending, installments: null, wantsInstallments: true }, message.message_id)
+    case 'g':
+      return saveInGoal(ctx, pending, b, message.message_id)
     case 's':
       return saveEntry(ctx, link.id, pending, message.message_id)
   }
 }
 
-async function saveEntry(ctx: Ctx, linkId: string, pending: Pending, messageId: number) {
-  if (pending.awaiting !== 'confirm' || !pending.amount || !pending.kind) return advance(ctx, pending, messageId)
-
-  // Tira o pendente antes de salvar: dois toques no "Salvar" não lançam duas vezes.
+/** Tira o pendente antes de salvar: dois toques no botão não lançam duas vezes. */
+async function claimPending(linkId: string, pending: Pending) {
   const claimed = await prisma.telegramLink.updateMany({
     where: { id: linkId, pending: { path: ['nonce'], equals: pending.nonce } },
     data: { pending: Prisma.DbNull },
   })
-  if (claimed.count === 0) return
+  return claimed.count > 0
+}
+
+async function saveEntry(ctx: Ctx, linkId: string, pending: Pending, messageId: number) {
+  if (pending.awaiting !== 'confirm' || !pending.amount || !pending.kind) return advance(ctx, pending, messageId)
+
+  if (!(await claimPending(linkId, pending))) return
 
   const cards = await userCards(ctx.userId)
   const description = pending.description || 'Entrada'
@@ -452,7 +501,7 @@ async function saveEntry(ctx: Ctx, linkId: string, pending: Pending, messageId: 
       undoData = `u:p:${purchase.id}`
     } else if (pending.kind === 'debit') {
       const row = await prisma.debitTransaction.create({
-        data: { userId: ctx.userId, description, category, amount: new Decimal(pending.amount), date: parseLocalDate(pending.date) },
+        data: { userId: ctx.userId, description, category, amount: new Decimal(pending.amount), date: parseLocalDate(pending.date), cardId: debitCard(pending, cards)?.id || null },
       })
       undoData = `u:d:${row.id}`
     } else {
@@ -462,7 +511,8 @@ async function saveEntry(ctx: Ctx, linkId: string, pending: Pending, messageId: 
       undoData = `u:i:${row.id}`
     }
     const signoff = pending.kind === 'income' ? 'Dinheiro na conta, o Agiogato aprova. 🐱👍' : 'O Agiogato não esquece. 🐱💰'
-    await ctx.tg.editMessage(ctx.chatId, messageId, `✅ <b>Anotado!</b>\n${text}\n\n${signoff}`, [[{ text: '↩️ Desfazer', callback_data: undoData }]])
+    const extra = pending.kind === 'income' ? '' : await afterSpending(ctx, category, pending.kind === 'debit')
+    await ctx.tg.editMessage(ctx.chatId, messageId, `✅ <b>Anotado!</b>\n${text}${extra}\n\n${signoff}`, [[{ text: '↩️ Desfazer', callback_data: undoData }]])
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'erro inesperado'
     await ctx.tg.editMessage(ctx.chatId, messageId, `😿 Não deu para salvar: ${esc(reason)}\n\n${text}\n\nNada foi anotado.`)
@@ -476,6 +526,7 @@ async function undo(ctx: Ctx, messageId: number, type: string, id: string) {
   if (type === 'p') removed = (await prisma.cardPurchase.deleteMany({ where: { id, userId: ctx.userId, createdAt: { gte: since } } })).count
   else if (type === 'd') removed = (await prisma.debitTransaction.deleteMany({ where: { id, userId: ctx.userId, createdAt: { gte: since } } })).count
   else if (type === 'i') removed = (await prisma.incomeTransaction.deleteMany({ where: { id, userId: ctx.userId, createdAt: { gte: since } } })).count
+  else if (type === 'g') removed = (await deleteSavingsMoveFor(ctx.userId, id, since).catch(() => false)) ? 1 : 0
   else return
   await ctx.tg.editMessage(
     ctx.chatId,
@@ -528,6 +579,130 @@ async function toggleReminders(ctx: Ctx, on: boolean) {
 
 // ---------- consultas ----------
 
+// ---------- dia a dia ----------
+
+/** Deixa as contas fixas, assinaturas e faturas do mês em dia antes de somar. */
+async function planFor(userId: string) {
+  const { today } = brazilNow()
+  await generateRecurringFor(userId, today.slice(0, 7))
+  await syncSubscriptionsFor(userId)
+  await syncAutoPaidStatementsFor(userId)
+  return dayPlanFor(userId, today)
+}
+
+async function sendToday(ctx: Ctx) {
+  const plan = await planFor(ctx.userId)
+  const left = new DecimalJS(plan.left)
+  const lines = ['🐱 <b>Dá para gastar hoje</b>', '']
+  if (Number(plan.short) > 0) {
+    lines.push(`Nada. 🙀 Faltam <b>${money(plan.short)}</b> para as contas dos próximos dias.`)
+  } else {
+    lines.push(left.isNegative() ? `Já passou <b>${money(left.abs())}</b> do valor de hoje.` : `<b>${money(left)}</b>`)
+    const until = plan.nextIncome
+      ? `até entrar ${esc(plan.nextIncome.label)} (${shortDay(plan.nextIncome.date)})`
+      : plan.byBudget ? 'para caber no seu teto do mês' : `para durar até ${shortDay(plan.until)}`
+    lines.push(`<i>${money(plan.perDay)} por dia, ${until}</i>`)
+  }
+  if (Number(plan.spentToday) > 0) lines.push(`Hoje já saiu ${money(plan.spentToday)}.`)
+  lines.push('', `Na conta agora: ${money(plan.cash)}`)
+  if (Number(plan.openBills) > 0) lines.push(`Separado para a fatura: ${money(plan.openBills)}`)
+  if (Number(plan.saved) > 0) lines.push(`Nos cofrinhos: ${money(plan.saved)}`)
+  const next = plan.upcoming.slice(0, 4)
+  if (next.length > 0) {
+    lines.push('', '<b>Vem por aí</b>')
+    for (const item of next) lines.push(`• ${shortDay(item.date)} ${esc(item.label)}: ${item.kind === 'in' ? '+' : '−'}${money(new DecimalJS(item.amount).abs())}`)
+  }
+  return ctx.tg.sendMessage(ctx.chatId, lines.join('\n'))
+}
+
+async function sendStatement(ctx: Ctx) {
+  const { today } = brazilNow()
+  const month = today.slice(0, 7)
+  await planFor(ctx.userId)
+  const account = await accountSummaryFor(ctx.userId, month, today, 12)
+  const lines = [`🏦 <b>Sua conta · ${formatMonthDisplay(parseStatementMonth(month))}</b>`, '', `Entrou ${money(account.income)} · saiu ${money(account.debit)}`]
+  if (account.entries.length === 0) lines.push('', 'Nada lançado ainda. Manda algo tipo <i>gastei 20 no mercado no débito</i>.')
+  else {
+    lines.push('')
+    for (const entry of account.entries) lines.push(`${shortDay(entry.date)} ${entry.kind === 'income' ? '💰 +' : '🔸 −'}${money(entry.amount)} · ${esc(entry.description)}`)
+  }
+  return ctx.tg.sendMessage(ctx.chatId, lines.join('\n'))
+}
+
+// ---------- cofrinhos ----------
+
+async function sendGoals(ctx: Ctx) {
+  const goals = await goalsFor(ctx.userId, brazilNow().today)
+  if (goals.length === 0) return ctx.tg.sendMessage(ctx.chatId, NO_GOALS)
+  const lines = ['🐷 <b>Seus cofrinhos</b>', '']
+  for (const goal of goals) {
+    lines.push(`${goal.emoji} <b>${esc(goal.name)}</b>: ${money(goal.saved)}${goal.target ? ` de ${money(goal.target)} (${goal.percent}%)` : ''}`)
+    if (goal.percent === 100) lines.push('   🎉 Meta batida!')
+    else if (goal.perMonth) lines.push(`   <i>guarde ${money(goal.perMonth)} por mês para chegar na data</i>`)
+  }
+  lines.push('', 'Para guardar, manda: <i>guardei 50 na viagem</i>')
+  return ctx.tg.sendMessage(ctx.chatId, lines.join('\n'))
+}
+
+const NO_GOALS = 'Você ainda não tem cofrinho. 🐷 Crie um no site, em <b>Conta</b> → <b>Cofrinhos</b>, e depois é só mandar <i>guardei 50 na viagem</i>.'
+
+/** "guardei 50 na viagem": mostra o cofrinho e só guarda depois do toque. */
+async function startSaving(ctx: Ctx, text: string) {
+  const { today } = brazilNow()
+  const goals = await goalsFor(ctx.userId, today)
+  if (goals.length === 0) return ctx.tg.sendMessage(ctx.chatId, NO_GOALS)
+  const amount = parseEntry(text, { today, cards: [] }).amount
+  if (!amount) return ctx.tg.sendMessage(ctx.chatId, 'Quanto você guardou? Manda tudo junto: <i>guardei 50 na viagem</i>.')
+
+  const words = plain(text).split(/[^a-z0-9]+/).filter(word => word.length > 2)
+  const named = goals.filter(goal => plain(goal.name).split(/[^a-z0-9]+/).some(word => word.length > 2 && words.includes(word)))
+  const options = named.length > 0 ? named : goals
+  const pending: Pending = {
+    nonce: randomBytes(4).toString('hex'), at: Date.now(), kind: null, amount, installments: null, wantsInstallments: false,
+    cardId: null, date: today, description: '', awaiting: 'goal',
+  }
+  await savePending(ctx.linkId, pending)
+  const keyboard: Keyboard = [
+    ...options.slice(0, 8).map(goal => [{ text: `${goal.emoji} ${options.length === 1 ? `Guardar em ${goal.name}` : goal.name}`, callback_data: `g:${pending.nonce}:${goal.id}` }]),
+    [{ text: '❌ Cancelar', callback_data: `x:${pending.nonce}` }],
+  ]
+  return ctx.tg.sendMessage(ctx.chatId, `🐷 Guardar <b>${money(amount)}</b>${options.length === 1 ? ` em ${options[0].emoji} <b>${esc(options[0].name)}</b>?` : '. Em qual cofrinho?'}`, keyboard)
+}
+
+async function saveInGoal(ctx: Ctx, pending: Pending, goalId: string, messageId: number) {
+  if (pending.awaiting !== 'goal' || !pending.amount || !UUID.test(goalId || '')) return
+  if (!(await claimPending(ctx.linkId, pending))) return
+  try {
+    const move = await moveSavingsFor(ctx.userId, goalId, new DecimalJS(pending.amount), pending.date)
+    const goal = (await goalsFor(ctx.userId, pending.date)).find(item => item.id === goalId)!
+    const progress = goal.percent === 100 ? '\n🎉 Meta batida! O gato tá orgulhoso.' : goal.target ? `\nJá tem ${money(goal.saved)} de ${money(goal.target)} (${goal.percent}%).` : `\nJá tem ${money(goal.saved)}.`
+    await ctx.tg.editMessage(ctx.chatId, messageId, `✅ <b>Guardado!</b>\n${goal.emoji} ${esc(goal.name)} · <b>${money(pending.amount)}</b>${progress}`, [[{ text: '↩️ Desfazer', callback_data: `u:g:${move.id}` }]])
+  } catch (error) {
+    await ctx.tg.editMessage(ctx.chatId, messageId, `😿 Não deu para guardar: ${esc(error instanceof Error ? error.message : 'erro inesperado')}`)
+  }
+}
+
+/** Depois de anotar um gasto: quanto sobra para hoje e se a categoria está perto do limite. Nunca atrapalha o "Anotado". */
+async function afterSpending(ctx: Ctx, category: string, showDay: boolean) {
+  try {
+    const { today } = brazilNow()
+    const lines: string[] = []
+    const limit = (await limitsMapFor(ctx.userId))[category]
+    if (limit) {
+      const spent = new DecimalJS((await categoryTotalsFor(ctx.userId, today.slice(0, 7))).find(item => item.category === category)?.amount || 0)
+      if (spent.greaterThan(limit)) lines.push(`🙀 ${esc(category)}: passou ${money(spent.minus(limit))} do limite do mês.`)
+      else if (spent.greaterThanOrEqualTo(new DecimalJS(limit).times(0.8))) lines.push(`👀 ${esc(category)}: só restam ${money(new DecimalJS(limit).minus(spent))} do limite do mês.`)
+    }
+    if (showDay) {
+      const plan = await planFor(ctx.userId)
+      if (Number(plan.perDay) > 0) lines.push(Number(plan.left) >= 0 ? `Hoje ainda dá para gastar <b>${money(plan.left)}</b>.` : `Passou ${money(new DecimalJS(plan.left).abs())} do valor de hoje.`)
+    }
+    return lines.length > 0 ? `\n\n${lines.join('\n')}` : ''
+  } catch {
+    return ''
+  }
+}
+
 async function sendBalance(ctx: Ctx) {
   const month = await recommendedMonth(ctx.userId)
   await generateRecurringFor(ctx.userId, month)
@@ -554,8 +729,8 @@ async function sendBalance(ctx: Ctx) {
 
 async function sendBills(ctx: Ctx) {
   await syncAutoPaidStatementsFor(ctx.userId)
-  const cards = await prisma.card.findMany({ where: { userId: ctx.userId }, orderBy: { createdAt: 'asc' } })
-  if (cards.length === 0) return ctx.tg.sendMessage(ctx.chatId, 'Você ainda não tem cartão no Cash.exe. Cadastre em <b>Cartões</b> no site.')
+  const cards = await prisma.card.findMany({ where: { userId: ctx.userId, ...CREDIT_CARDS }, orderBy: { createdAt: 'asc' } })
+  if (cards.length === 0) return ctx.tg.sendMessage(ctx.chatId, 'Você não tem cartão de crédito no Cash.exe. Para ver a conta: /extrato')
 
   const blocks: string[] = ['💳 <b>Faturas</b>']
   for (const card of cards) {

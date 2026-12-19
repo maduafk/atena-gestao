@@ -6,6 +6,7 @@ import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import { CardData, createCard, updateCard } from '@/lib/actions/cards'
 import { CARD_DESIGNS } from '@/lib/card-designs'
+import { CARD_KINDS, CardKind, toCardKind } from '@/lib/card-kind'
 
 const DAYS = Array.from({ length: 28 }, (_, i) => i + 1)
 
@@ -27,15 +28,19 @@ interface CardFormModalProps {
   defaultName?: string
   defaultDesign?: number
   intro?: ReactNode
+  creditOnly?: boolean // vindo da fatura: o cartão precisa ter crédito
 }
 
 /** Cadastro e edição de cartão (página de cartões e importação de fatura). */
-export default function CardFormModal({ isOpen, onClose, onSaved, card, takenDesigns = [], defaultName, defaultDesign, intro }: CardFormModalProps) {
+export default function CardFormModal({ isOpen, onClose, onSaved, card, takenDesigns = [], defaultName, defaultDesign, intro, creditOnly = false }: CardFormModalProps) {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [chosenKind, setChosenKind] = useState<CardKind | null>(null)
+  const kind: CardKind = chosenKind ?? card?.kind ?? 'credit'
 
   const close = () => {
     setError(null)
+    setChosenKind(null)
     onClose()
   }
 
@@ -50,18 +55,22 @@ export default function CardFormModal({ isOpen, onClose, onSaved, card, takenDes
       closingDay: parseInt(String(form.get('closingDay'))),
       dueDay: parseInt(String(form.get('dueDay'))),
       design: Number(form.get('design')) || null,
+      kind: creditOnly ? ('credit' as const) : toCardKind(String(form.get('kind'))),
     }
     try {
       if (card) {
-        await updateCard(card.id, data)
+        const result = await updateCard(card.id, data)
+        if (result.error) { setError(result.error); return }
         const chosen = CARD_DESIGNS.find(item => item.id === data.design)
         onSaved({ id: card.id, name: data.name, closingDay: data.closingDay, dueDay: data.dueDay, color: chosen?.color || card.color, design: chosen?.id ?? card.design })
       } else {
-        const created = await createCard(data)
+        const { card: created, error: problem } = await createCard(data)
+        if (!created) { setError(problem || 'Erro ao salvar cartão'); return }
         onSaved({ id: created.id, name: created.name, closingDay: created.closingDay, dueDay: created.dueDay, color: created.color, design: created.design })
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao salvar cartão')
+      setChosenKind(null)
+    } catch {
+      setError('Não foi possível salvar o cartão. Tente de novo.')
     } finally {
       setSaving(false)
     }
@@ -87,7 +96,21 @@ export default function CardFormModal({ isOpen, onClose, onSaved, card, takenDes
       <form id="card-form" key={card?.id || defaultName || 'novo'} onSubmit={submit} className="space-y-5">
         {intro}
         <Input id="card-name" name="name" label="Nome do cartão" placeholder="Ex: Nubank, Inter, Itaú..." defaultValue={card?.name || defaultName || ''} required />
-        <Input id="card-limit" name="creditLimit" type="number" step="0.01" min="0" label="Limite de crédito" placeholder="0.00" defaultValue={card?.creditLimit || ''} required />
+        {!creditOnly && (
+          <fieldset>
+            <legend className="block text-sm font-medium text-stone-600 dark:text-stone-300 mb-2">Você usa no</legend>
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-1">
+              {CARD_KINDS.map(option => (
+                <label key={option.value} className="cursor-pointer">
+                  <input type="radio" name="kind" value={option.value} checked={kind === option.value} onChange={() => setChosenKind(option.value)} className="peer sr-only" />
+                  <span className="block rounded-lg px-3 py-1.5 text-center text-sm font-medium text-stone-500 dark:text-stone-400 peer-checked:bg-white peer-checked:text-ink peer-checked:shadow-sm dark:peer-checked:bg-neutral-800 dark:peer-checked:text-stone-50 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-400">{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {kind !== 'debit' && <>
+        <Input id="card-limit" name="creditLimit" type="number" step="0.01" min="0" label="Limite de crédito" placeholder="0.00" defaultValue={card && card.kind !== 'debit' ? card.creditLimit : ''} required />
 
         <div className="grid grid-cols-2 gap-4">
           <DaySelect id="card-closing" name="closingDay" label="Dia de fechamento" defaultValue={card?.closingDay || 1} />
@@ -96,6 +119,7 @@ export default function CardFormModal({ isOpen, onClose, onSaved, card, takenDes
         <p className="-mt-2 text-xs text-stone-500 dark:text-stone-400">
           Está no app do banco, na fatura. O fechamento decide em qual fatura cada compra cai.
         </p>
+        </>}
 
         <fieldset>
           <legend className="block text-sm font-medium text-stone-600 dark:text-stone-300 mb-2">Modelo do cartão</legend>

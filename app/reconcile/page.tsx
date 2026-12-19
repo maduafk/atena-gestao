@@ -5,7 +5,7 @@ import SectionTabs from '@/components/SectionTabs'
 import MonthSelector from '@/components/MonthSelector'
 import MonthBillsOverview from '@/components/MonthBillsOverview'
 import ReconcileFiles from '@/components/ReconcileFiles'
-import { getCards } from '@/lib/actions/cards'
+import { getCreditCards } from '@/lib/actions/cards'
 import { getMonthBills } from '@/lib/actions/reconcile'
 import { getRecommendedStatementMonth } from '@/lib/actions/dashboard'
 import { getSession } from '@/lib/auth'
@@ -16,7 +16,7 @@ export default async function ReconcilePage({ searchParams }: { searchParams: Pr
   const params = await searchParams
   const session = await getSession()
   const month = params.month && /^\d{4}-\d{2}$/.test(params.month) ? params.month : await getRecommendedStatementMonth()
-  const [cards, bills] = await Promise.all([getCards(), getMonthBills(month)])
+  const [cards, bills] = await Promise.all([getCreditCards(), getMonthBills(month)])
 
   return (
     <div className="min-h-screen">

@@ -2,14 +2,14 @@ import Navbar from '@/components/Navbar'
 import PageHeader from '@/components/PageHeader'
 import SubscriptionsView from '@/components/SubscriptionsView'
 import { getSubscriptions } from '@/lib/actions/subscriptions'
-import { getCards } from '@/lib/actions/cards'
+import { getCreditCards } from '@/lib/actions/cards'
 import { getSession } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 export default async function SubscriptionsPage() {
   const session = await getSession()
-  const [{ subscriptions, suggestions }, cards] = await Promise.all([getSubscriptions(), getCards()])
+  const [{ subscriptions, suggestions }, cards] = await Promise.all([getSubscriptions(), getCreditCards()])
 
   return (
     <div className="min-h-screen">

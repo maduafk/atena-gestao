@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db'
+import { CREDIT_CARDS } from '@/lib/card-kind'
 import DecimalJS from 'decimal.js'
 import { monthChargesFor, MonthCharge } from '@/lib/charges-data'
 import { addMonths, getClosingDate, getCurrentStatementMonthForCard as getCurrentStatementMonth, parseStatementMonth } from '@/lib/utils'
@@ -59,7 +60,7 @@ export async function peopleOverviewFor(userId: string, statementMonth: string):
       where: { userId, statementMonth: monthDate },
       orderBy: { paymentDate: 'asc' },
     }),
-    prisma.card.findMany({ where: { userId }, select: { name: true, closingDay: true }, orderBy: { createdAt: 'asc' } }),
+    prisma.card.findMany({ where: { userId, ...CREDIT_CARDS }, select: { name: true, closingDay: true }, orderBy: { createdAt: 'asc' } }),
     prisma.cardLoan.findMany({ where: { userId } }),
     prisma.receivable.findMany({ where: { userId, status: { not: 'paid' } } }),
   ])

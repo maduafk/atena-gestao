@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams, useParams } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
+import CardDebitPanel from '@/components/CardDebitPanel'
 import CardArt from '@/components/CardArt'
 import LoanDetailModal from '@/components/LoanDetailModal'
 import MonthSelector from '@/components/MonthSelector'
@@ -74,6 +75,7 @@ export default function CardDetailPage() {
   const [openLoanId, setOpenLoanId] = useState<string | null>(null)
   const [selectedBorrower, setSelectedBorrower] = useState<string>('')
   const [isAdmin, setIsAdmin] = useState(false)
+  const [side, setSide] = useState<'credit' | 'debit'>(searchParams.get('lado') === 'debito' ? 'debit' : 'credit')
 
   const cardId = params.id
   // Compra de empréstimo ("[Empréstimo] Maria: Geladeira"): edita pessoa e item separados.
@@ -101,7 +103,9 @@ export default function CardDetailPage() {
       setCard(cardData)
       
       // If no month in URL, calculate current statement month based on card's closing day
-      if (!searchParams.get('month') && cardData) {
+      if (!searchParams.get('month') && (cardData?.kind === 'debit' || (cardData?.kind === 'both' && side === 'debit'))) {
+        setCurrentMonth(formatStatementMonth(new Date()))
+      } else if (!searchParams.get('month') && cardData) {
         const statementMonth = getCurrentStatementMonthForCard(cardData.closingDay)
         setCurrentMonth(formatStatementMonth(statementMonth))
       } else if (searchParams.get('month')) {
@@ -285,6 +289,53 @@ export default function CardDetailPage() {
   // Format month name in Portuguese
   const monthNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 
                       'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+  // Cartão que passa nos dois: cada lado na sua aba. A fatura tem o mês dela; o débito segue o calendário.
+  const changeSide = (next: 'credit' | 'debit') => {
+    setSide(next)
+    if (!searchParams.get('month')) setCurrentMonth(formatStatementMonth(next === 'debit' ? new Date() : getCurrentStatementMonthForCard(card.closingDay)))
+  }
+  const sideTabs = card.kind === 'both' && (
+    <div className="mb-5 flex w-fit gap-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-1" role="tablist">
+      {([['credit', 'Crédito'], ['debit', 'Débito']] as const).map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          role="tab"
+          aria-selected={side === value}
+          onClick={() => changeSide(value)}
+          className={`rounded-lg px-4 py-1.5 text-sm font-medium ${side === value ? 'bg-white dark:bg-neutral-800 text-ink dark:text-stone-50 shadow-sm' : 'text-stone-500 dark:text-stone-400 hover:text-ink dark:hover:text-stone-100'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+
+  if (card.kind === 'debit' || (card.kind === 'both' && side === 'debit')) {
+    return (
+      <div className="min-h-screen">
+        <Navbar isAdmin={isAdmin} />
+        <main className="max-w-7xl mx-auto px-4 py-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div className="flex items-center gap-3">
+              <Link href="/cards" className="p-2 hover:bg-black/[0.05] dark:hover:bg-white/[0.07] rounded-lg" aria-label="Voltar para os cartões">
+                <svg className="w-5 h-5 text-stone-600 dark:text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+              </Link>
+              <div className="w-20 sm:w-24 shrink-0"><CardArt design={card.design} color={card.color} className="!rounded-lg" /></div>
+              <div>
+                <h1 className="text-2xl font-bold text-stone-800 dark:text-white">{card.name}</h1>
+                <p className="text-sm text-stone-500 dark:text-stone-400">{card.kind === 'debit' ? 'Cartão de débito' : 'Crédito e débito'}</p>
+              </div>
+            </div>
+            <MonthSelector currentMonth={currentMonth} />
+          </div>
+          {sideTabs}
+          <CardDebitPanel cardId={card.id} month={currentMonth} />
+        </main>
+      </div>
+    )
+  }
+
   const displayMonth = `${monthNames[monthDate.getMonth()]} de ${monthDate.getFullYear()}`
 
   return (
@@ -329,6 +380,8 @@ export default function CardDetailPage() {
         {actionError && (
           <p className="mb-4 text-sm text-rose-600 dark:text-rose-400">{actionError}</p>
         )}
+
+        {sideTabs}
 
         {/* Current Month Banner */}
         <div className="relative isolate overflow-hidden bg-ink text-white ring-1 ring-white/[0.06] shadow-soft-lg rounded-2xl p-4 sm:p-5 mb-6 flex items-center justify-between gap-3">

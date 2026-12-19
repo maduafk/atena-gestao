@@ -40,8 +40,8 @@ const groups: { title: string; items: NavItem[] }[] = [
     title: 'Dia a dia',
     items: [
       { href: '/', label: 'Início', icon: ICONS.home },
-      { href: '/cards', label: 'Cartões', icon: ICONS.card },
       { href: '/account', label: 'Conta', icon: ICONS.account, match: ['/debit', '/income'] },
+      { href: '/cards', label: 'Cartões', icon: ICONS.card },
       { href: '/subscriptions', label: 'Assinaturas', icon: ICONS.repeat },
       { href: '/people', label: 'Cobranças', icon: ICONS.people, match: ['/receivables'] },
     ],
@@ -57,10 +57,10 @@ const groups: { title: string; items: NavItem[] }[] = [
 
 const mobileLeft: NavItem[] = [
   { href: '/', label: 'Início', icon: ICONS.home },
-  { href: '/cards', label: 'Cartões', icon: ICONS.card },
+  { href: '/account', label: 'Conta', icon: ICONS.account, match: ['/debit', '/income'] },
 ]
 const mobileRight: NavItem[] = [
-  { href: '/people', label: 'Cobranças', icon: ICONS.people, match: ['/receivables'] },
+  { href: '/cards', label: 'Cartões', icon: ICONS.card },
 ]
 const importItem: NavItem = { href: '/import', label: 'Importar', icon: ICONS.upload, match: ['/reconcile'] }
 
