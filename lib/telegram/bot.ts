@@ -592,10 +592,14 @@ async function planFor(userId: string) {
 
 async function sendToday(ctx: Ctx) {
   const plan = await planFor(ctx.userId)
+  if (!plan.started) {
+    return ctx.tg.sendMessage(ctx.chatId, 'Ainda não sei quanto você tem na conta. 🐱 No site, no <b>Início</b>, toque em <b>Dizer meu saldo</b>. Ou manda o que entrou: <i>entrou 1500 na conta</i>.')
+  }
   const left = new DecimalJS(plan.left)
   const lines = ['🐱 <b>Dá para gastar hoje</b>', '']
   if (Number(plan.short) > 0) {
-    lines.push(`Nada. 🙀 Faltam <b>${money(plan.short)}</b> para as contas dos próximos dias.`)
+    lines.push(`Nada. 🙀 Faltam <b>${money(plan.short)}</b> para ${Number(plan.openBills) > 0 ? 'a fatura e as contas' : 'as contas'} dos próximos dias.`)
+    if (!plan.upcoming.some(item => item.kind === 'in')) lines.push('<i>Tem salário para cair? Cadastre em Conta → Entradas fixas, no site, e a conta muda.</i>')
   } else {
     lines.push(left.isNegative() ? `Já passou <b>${money(left.abs())}</b> do valor de hoje.` : `<b>${money(left)}</b>`)
     const until = plan.nextIncome

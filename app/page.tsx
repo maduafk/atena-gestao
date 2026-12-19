@@ -129,7 +129,7 @@ async function DashboardContent({ month, chosenMonth }: { month: string; chosenM
             <ul className="-my-1 divide-y divide-black/[0.05] dark:divide-white/[0.06]">
               {bills.map(bill => {
                 const open = Number(bill.open) > 0
-                const status = open ? (bill.closed ? `fechada, vence ${shortDay(bill.due)}` : `fecha ${shortDay(bill.closes)}`) : Number(bill.total) > 0 ? 'paga' : 'sem gastos'
+                const status = open ? (bill.closed ? bill.due < today ? `venceu ${shortDay(bill.due)}` : `fechada, vence ${shortDay(bill.due)}` : `fecha ${shortDay(bill.closes)}`) : Number(bill.total) > 0 ? 'paga' : 'sem gastos'
                 return (
                   <li key={`${bill.cardId}-${bill.month}`}>
                     <Link href={`/cards/${bill.cardId}?month=${bill.month}`} className="flex items-center gap-3 py-2.5 group">
@@ -218,7 +218,7 @@ async function DashboardContent({ month, chosenMonth }: { month: string; chosenM
 
       {/* O mês num olhar */}
       <div className="grid lg:grid-cols-3 gap-4">
-        {isNow ? <DayPlanHero plan={plan} /> : <MonthBalanceHero balance={data.balance} accumulated={data.accumulatedBalance} billFunding={data.billFunding} />}
+        {isNow ? <DayPlanHero plan={plan} owedToMe={toReceive} /> : <MonthBalanceHero balance={data.balance} accumulated={data.accumulatedBalance} billFunding={data.billFunding} />}
         <Card className="lg:col-span-2 flex flex-col justify-center">
           <div className="grid grid-cols-2 gap-x-4 gap-y-5">
             <CardStat label="Entrou" value={formatCurrency(data.totalIncome)} variant="success" hint={isNow && Number(plan.toReceive) > 0 ? `${formatCurrency(plan.toReceive)} ainda vai cair` : undefined} />

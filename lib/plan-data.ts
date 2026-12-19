@@ -22,6 +22,7 @@ export interface UpcomingItem {
 
 export interface DayPlan {
   today: string
+  started: boolean // já anotou alguma entrada ou saída (sem isso o saldo não diz nada)
   cash: string // na conta agora (com o que está nos cofrinhos)
   openBills: string // faturas deste mês que ainda não foram pagas
   saved: string // nos cofrinhos
@@ -130,7 +131,7 @@ export async function dayPlanFor(userId: string, today: string): Promise<DayPlan
   const month = today.slice(0, 7)
   const start = keyToUtc(`${month}-01`)
   const soFar = { gte: start, lte: keyToUtc(today) }
-  const [now, saved, upcoming, income, spent, todayRows, budget, cardSpending] = await Promise.all([
+  const [now, saved, upcoming, income, spent, todayRows, budget, cardSpending, anyIncome, anyDebit] = await Promise.all([
     cashNowFor(userId, today),
     savedTotalFor(userId),
     upcomingFor(userId, today),
@@ -142,6 +143,8 @@ export async function dayPlanFor(userId: string, today: string): Promise<DayPlan
     }),
     prisma.monthlyBudget.findFirst({ where: { userId, statementMonth: start }, select: { amount: true } }),
     prisma.cardInstallment.aggregate({ where: { userId, statementMonth: start }, _sum: { amount: true } }),
+    prisma.incomeTransaction.findFirst({ where: { userId, date: { lte: keyToUtc(today) } }, select: { id: true } }),
+    prisma.debitTransaction.findFirst({ where: { userId, date: { lte: keyToUtc(today) } }, select: { id: true } }),
   ])
 
   const spentToday = dec(todayRows._sum.amount)
@@ -168,6 +171,7 @@ export async function dayPlanFor(userId: string, today: string): Promise<DayPlan
 
   return {
     today,
+    started: Boolean(anyIncome || anyDebit),
     cash: now.cash.toFixed(2),
     openBills: now.openBills.toFixed(2),
     saved: saved.toFixed(2),

@@ -23,7 +23,7 @@ function catSays(plan: DayPlan) {
   return 'Tá no controle. Pode seguir. 😺'
 }
 
-export default function DayPlanHero({ plan }: { plan: DayPlan }) {
+export default function DayPlanHero({ plan, owedToMe = 0 }: { plan: DayPlan; owedToMe?: number }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -33,8 +33,10 @@ export default function DayPlanHero({ plan }: { plan: DayPlan }) {
   const perDay = Number(plan.perDay)
   const spentToday = Number(plan.spentToday)
   const usedRatio = perDay > 0 ? Math.min(spentToday / perDay, 1) : spentToday > 0 ? 1 : 0
-  // Conta nova: sem saldo e sem nada marcado, o número não diria nada.
-  const empty = Number(plan.cash) === 0 && Number(plan.income) === 0 && Number(plan.spent) === 0 && plan.upcoming.length === 0
+  // Nunca anotou a conta: sem saber quanto tem, "falta dinheiro para a fatura" seria mentira.
+  const empty = !plan.started
+  const short = Number(plan.short) > 0
+  const expectsIncome = plan.upcoming.some(item => item.kind === 'in')
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -72,8 +74,8 @@ export default function DayPlanHero({ plan }: { plan: DayPlan }) {
         <div className="flex-1">
           <p className={`mt-3 figure text-[2.7rem] leading-none ${left < 0 ? 'text-rose-400' : 'text-primary-400'}`}>{formatCurrency(left)}</p>
           <p className="mt-2 text-xs text-white/60">
-            {Number(plan.short) > 0
-              ? <>Faltam <span className="figure text-rose-300">{formatCurrency(plan.short)}</span> para as contas dos próximos dias</>
+            {short
+              ? <>Faltam <span className="figure text-rose-300">{formatCurrency(plan.short)}</span> para {Number(plan.openBills) > 0 ? 'a fatura e as contas' : 'as contas'} dos próximos dias</>
               : <><span className="figure text-white/85">{formatCurrency(perDay)}</span> por dia, {until}</>}
           </p>
           {perDay > 0 && (
@@ -84,7 +86,12 @@ export default function DayPlanHero({ plan }: { plan: DayPlan }) {
               <p className="mt-1.5 text-[11px] text-white/50">{spentToday > 0 ? `Hoje já saiu ${formatCurrency(spentToday)}` : 'Hoje ainda não saiu nada'}</p>
             </div>
           )}
-          <p className="mt-3 text-sm text-white/80">{catSays(plan)}</p>
+          {short && !expectsIncome ? (
+            <p className="mt-3 text-sm text-white/80">
+              Tem salário para cair? <Link href="/account#fixas" className="font-semibold text-primary-300 hover:underline">Cadastre em entradas fixas</Link> e a conta muda.
+            </p>
+          ) : <p className="mt-3 text-sm text-white/80">{catSays(plan)}</p>}
+          {short && owedToMe > 0 && <p className="mt-1.5 text-xs text-white/60">E ainda te devem {formatCurrency(owedToMe)} este mês.</p>}
         </div>
       )}
 
@@ -101,7 +108,7 @@ export default function DayPlanHero({ plan }: { plan: DayPlan }) {
         {(Number(plan.saved) > 0 || Number(plan.openBills) > 0) && (
           <p className="mt-1 text-[11px] text-white/50">
             Separado:{' '}
-            {Number(plan.openBills) > 0 && <>{formatCurrency(plan.openBills)} da fatura</>}
+            {Number(plan.openBills) > 0 && <>{formatCurrency(plan.openBills)} para fatura</>}
             {Number(plan.saved) > 0 && Number(plan.openBills) > 0 && ' · '}
             {Number(plan.saved) > 0 && <Link href="/account/goals" className="underline decoration-white/30 underline-offset-2 hover:text-white">{formatCurrency(plan.saved)} nos cofrinhos</Link>}
           </p>
